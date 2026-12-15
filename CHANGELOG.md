@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0 (2026-12-15)
+
+New defaults, after four weeks of measuring. The numbers are in [docs/measurements.md](docs/measurements.md).
+
+- **Smart effort is off by default.** Smart up to High cost 24.8 % more than staying on Medium. Every message now runs at
+  the effort set in the app; Medium is the recommendation. The new option `smartEffort` and the Smart / Default switch
+  turn it on.
+- **Once on, Smart picks Low or Medium and leans Cheaper.** Settings → Effort still goes up to High and above.
+- **The default compaction window is 400k instead of 300k.** In real use 300k cost about the same and compacted twice as often.
+  Claude Code sets 400k itself on Opus 5.5 and Sonnet 5.5 by now; on Haiku 5.5 and Fable 5.2 it still goes to 1M.
+- **After the update.** A switch, limit, lean or window you changed is kept. What you left at the old default, also by
+  confirming it in the setup, moves to the new one: Smart off, Cheaper, Max Medium, 400k. *Cheaper when it can*
+  (Settings → Model) works only with Smart on, so it pauses until you switch Smart on.
+- **Setup** asks who picks the effort (Default or Smart) instead of the lean, and offers 400k first.
+- **The handoff bar keeps its controls in one row.** *Full* with *Keep chat & copy* pushed them to a second one. One line
+  under them says what both picks do.
+- **Save mode** shows in the running-low band only where it changes something: Smart on, Max above Medium.
+- Picking an effort in the app no longer shows a toast when Smart is off anyway.
+- For maintainers: the measurement log also holds how sure Haiku was. The render tool works with the current desktop app.
+
 ## 1.0.1 (2026-11-26)
 
 - **Setup works in a narrow window.** In step 2 (*When should a chat be compacted?*) the Apply button sat at the end of

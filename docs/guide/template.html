@@ -108,9 +108,9 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <div class="cover-text">
     <div class="eyebrow"><span class="mark">{{EYEBROW_LOGO}}</span>Claude Code plugin · Guide</div>
     <h1>Spend fewer tokens <em class="hl">without</em> thinking about it</h1>
-    <p class="sub">Smart Token Saver sits above the Claude Code prompt. It picks how hard Claude thinks for each message, shows when a chat gets expensive, and compacts or hands off in one click.</p>
+    <p class="sub">Smart Token Saver sits above the Claude Code prompt. It shows when a chat gets expensive, compacts or hands off in one click, and can pick how hard Claude thinks for each message.</p>
     <dl class="meta">
-      <dt>Version</dt><dd>Smart Token Saver 1.0.1, based on effortless 1.72.0 by HeyCubit</dd>
+      <dt>Version</dt><dd>Smart Token Saver 1.1.0, based on effortless 1.72.0 by HeyCubit</dd>
       <dt>Author</dt><dd><a href="https://github.com/rimford">rimford</a> on GitHub</dd>
       <dt>Source</dt><dd><a href="https://github.com/rimford/smart-token-saver">rimford/smart-token-saver</a></dd>
       <dt>Updated</dt><dd>22 November 2026</dd>
@@ -140,14 +140,14 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>On an older Claude Code, add the marketplace first with <code>/plugin marketplace add rimford/smart-token-saver</code>, then <code>/plugin install smarttokensaver@smart-token-saver</code>. In the desktop app, <em>+ → Plugins → Add marketplace</em> takes <code>rimford/smart-token-saver</code> as well.</p>
   <p>It needs a current Claude Code (tested with 2.1.330). If no bar shows up in the new chat, <code>/plugin</code> says why the plugin did not load; most often Claude Code is too old.</p>
   <p>Then open a new chat. That's it. Plugins load when a chat starts, so the chat you installed from doesn't show the bar yet.</p>
-  <p>In the new chat a short setup opens above the prompt. After a welcome page it asks three questions, each with a line that explains every option: how much Smart should lean cheaper or smarter (<em>Balanced</em> is recommended), which compaction window to use (300k is recommended) and whether the panels follow the app or are always dark or light. Nothing is saved before <em>Finish</em>; a green <em>Setup complete</em> then sums up what was set. If effortless (the public plugin Smart Token Saver is based on) or a second copy of Smart Token Saver is installed, the setup offers to remove it. Run the setup again any time with <code>/smarttokensaver setup</code>.</p>
+  <p>In the new chat a short setup opens above the prompt. After a welcome page it asks three questions, each with a line that explains every option: who picks the effort (<em>Default</em>, the one you set in the app, is recommended; the other is <em>Smart</em>), which compaction window to use (400k is recommended) and whether the panels follow the app or are always dark or light. Nothing is saved before <em>Finish</em>; a green <em>Setup complete</em> then sums up what was set. If effortless (the public plugin Smart Token Saver is based on) or a second copy of Smart Token Saver is installed, the setup offers to remove it. Run the setup again any time with <code>/smarttokensaver setup</code>.</p>
 
   <h2 id="bar">The bar</h2>
-  <div class="bar" aria-label="Example of the bar"><span class="lvl">High · Opus 5.5</span><span>◔ 123k / 300k (41%)</span><span class="dim">cache 47:12</span><span class="btn">Reduce context</span></div>
-  <p class="cap">Smart picked High for this message. The chat holds 123k tokens, 41 % of its 300k window. The cache stays warm for 47 more minutes.</p>
+  <div class="bar" aria-label="Example of the bar"><span class="lvl">Medium · Opus 5.5</span><span>◔ 123k / 400k (31%)</span><span class="dim">cache 47:12</span><span class="btn">Reduce context</span></div>
+  <p class="cap">With Smart on: it picked Medium for this message. The chat holds 123k tokens, 31 % of its 400k window. The cache stays warm for 47 more minutes.</p>
   <div class="table"><table class="defs"><tbody>
-    <tr><td>High · Opus 5.5</td><td>The effort for this message and the model. Hover it to see why Smart picked it.</td></tr>
-    <tr><td>◔ 123k / 300k (41%)</td><td>How full the chat is, in tokens and percent of the window it compacts at, as Claude Code reports them (the same figures as <code>/context</code>). It says <em>default</em> when Claude Code's own window is in force. Claude Code compacts about 33k below the window, at 267k for 300k.</td></tr>
+    <tr><td>Medium · Opus 5.5</td><td>With Smart on: the effort it picked for this message, and the model. Hover it to see why.</td></tr>
+    <tr><td>◔ 123k / 400k (31%)</td><td>How full the chat is, in tokens and percent of the window it compacts at, as Claude Code reports them (the same figures as <code>/context</code>). It says <em>default</em> when Claude Code's own window is in force. Claude Code compacts about 33k below the window, at 367k for 400k.</td></tr>
     <tr><td>cache 47:12</td><td>Time until the cache goes cold. It turns yellow, then red, as time runs out.</td></tr>
     <tr><td>→|← Reduce context / Handoff</td><td>Usually <em>Reduce context</em>, with an icon of two arrows meeting at a line: it opens the compact bar, "Compact session or <em>Handoff instead</em>" on the left, a note for the summary and <em>Compact</em> on the right. It changes to Handoff when Haiku 5.5 thinks a fresh chat would work better, for example because the task is done and you start something new; Compact then sits beside it.</td></tr>
     <tr><td>Smart / Default</td><td>The switch: <em>Smart</em> picks the effort for each message, <em>Default</em> keeps the effort the chat has in the app. With Default, the word on the left says what the chat runs on, as the app's footer does, for example <em>Opus 5.5 · Medium</em>.</td></tr>
@@ -166,8 +166,9 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   </tbody></table></div>
 
   <h2 id="auto">Smart effort</h2>
-  <p>With Smart on, Haiku 5.5 reads each message before it goes out and picks Low, Medium or High. "What does this function do?" gets Low. "Find why the totals are off across these three jobs" gets High. It takes about a second and uses your own Claude login.</p>
-  <p>Smart stops at High. The two levels above it cost a lot more and rarely help in everyday work. You can change the range in Settings.</p>
+  <p>Smart is <strong>off by default</strong>: every message runs at the effort you set in the app, and Medium there suits most work. Over four weeks of real use, Smart up to High cost about 25 % more than staying on Medium, because it picked High too often (<a href="https://github.com/rimford/smart-token-saver/blob/main/docs/measurements.md">the measurement</a>).</p>
+  <p>With Smart on, Haiku 5.5 reads each message before it goes out and picks Low or Medium. "What does this function do?" gets Low. "Find why the totals are off across these three jobs" gets Medium. It takes about a second and uses your own Claude login.</p>
+  <p>You can raise the limit to High or above in Settings. That is where the extra cost came from.</p>
   <p>Smart runs on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2. On these models the effort can change from one message to the next without losing the prompt cache: measured on each of the four, 99 to 100 % of the chat was still read from the cache after a change. On older models (Fable 5.1, Opus 5 and earlier) a change makes the next message reread most of the chat at full price, so Smart pauses there and the bar says <em>Smart paused</em>.</p>
   <p>A level you name in your message ("use max effort for this") is taken as said.</p>
   <p>On Default, every message runs at the effort you set in the app. If you change the effort yourself, the switch goes to Default at your next message and tells you. Your choice always wins.</p>
@@ -183,7 +184,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>Your Claude plan has two usage limits: one for the last 5 hours and one for the week. Once either passes 80 %, an orange band shows above the prompt:</p>
   <div class="bar hot" aria-label="Example of the running-low band"><span class="lvl">✦ Running low</span><span class="dim">80% of your weekly limit used · resets Tue 08:00</span><span class="btn">Save mode</span><span class="dim">Skip for now</span><span class="dim">Skip this week</span></div>
   <p class="cap">It names the fuller of the two limits and when it resets. Its second line has the reset time, a link here and one to the switch in Settings → Effort.</p>
-  <p><strong>Save mode</strong> stretches what's left. While it's on, Smart effort picks at most Medium. A message Smart would have sent at High goes at Medium; Low and Medium stay as they are. High thinks longer and writes more, and that's what eats the limit fastest, so capping it gives you noticeably more messages before you hit the wall. Everyday questions don't change at all.</p>
+  <p><strong>Save mode</strong> stretches what's left. It is there for Smart with a <em>Max</em> above Medium: with Smart and Subagents off, or Max at Medium (the default), there is nothing to cap, and the band leaves the button out. While it's on, Smart effort picks at most Medium. A message Smart would have sent at High goes at Medium; Low and Medium stay as they are. High thinks longer and writes more, and that's what eats the limit fastest, so capping it gives you noticeably more messages before you hit the wall. Everyday questions don't change at all.</p>
   <ul>
     <li><strong>Turn it on</strong> with <em>Save mode</em> in the band (<kbd>s</kbd> in the terminal), with the <em>Save mode</em> switch in Settings → Effort (there at any time, also before a limit runs low), or with <code>/smarttokensaver save</code>. The button then reads <em>Save mode on</em>.</li>
     <li><strong>It ends by itself</strong> when the limit resets, the 5-hour one or the weekly one, whichever the band showed. Turned on in Settings while no limit runs low, it lasts 5 hours. Press the button or the switch again to turn it off earlier. It holds in the chat where you turned it on.</li>
@@ -223,7 +224,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <blockquote><p>Haiku 5.5 sees long tool output shortened, so its summary has less detail. If a chat is full of details you need, use Handoff, or switch to <em>Chat's model</em> for that one compaction.</p></blockquote>
 
   <h2 id="handoff">Handoff options</h2>
-  <p>The Handoff button opens a bar with two choices: who writes the note, and what happens next. A few dim words beside them say what the picked kind is, and a line under them says what the picked way on does. On the left, <em>Compact instead</em> switches to the compact bar. The bar remembers your last choice.</p>
+  <p>The Handoff button opens a bar with two choices: who writes the note, and what happens next. A line under them says what the two picks do. On the left, <em>Compact instead</em> switches to the compact bar. The bar remembers your last choice.</p>
   <h3>Quick or Full</h3>
   <div class="cards">
     <div class="card"><span class="tag">Recommended</span><b>Quick</b><span>Written in seconds from the chat, without tools. On a cold chat Haiku 5.5 writes it. The git state in it is what the chat last saw.</span></div>
@@ -234,12 +235,14 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <div class="cards">
     <div class="card"><span class="tag">Recommended</span><b>Clear &amp; wait</b><span>The chat is cleared. The new chat sums up in two lines where things stand and waits. You check the note before anything runs.</span></div>
     <div class="card"><b>Clear &amp; carry on</b><span>The chat is cleared and the new chat starts on the next step right away. Faster, but it works from a note you haven't read.</span></div>
-    <div class="card"><b>Keep chat &amp; copy</b><span>Nothing is cleared. The note goes to your clipboard, for a new chat somewhere else or to keep the old one.</span></div>
+    <div class="card"><b>Keep chat &amp; copy</b><span>Nothing is cleared. The note goes to your clipboard. You open a new chat yourself and paste it there.</span></div>
   </div>
+  <p><strong>Which one?</strong> <em>Quick</em> with <em>Clear &amp; wait</em> fits most handoffs: you stay in the same window, with an empty context and the note as the first message. Take <em>Keep chat &amp; copy</em> when the old chat should stay open as it is.</p>
+  <p><strong>Is the old chat gone after a clear?</strong> No. Clearing empties what Claude rereads with each message. The old conversation stays in its own file under <code>~/.claude/projects/</code>, and <code>claude --resume</code> in the project's folder lists it. Claude Code removes old ones after a while (30 days unless you set <code>cleanupPeriodDays</code>).</p>
   <p>The plugin never overwrites a draft in your prompt box. If a note can go neither into the new chat nor to the clipboard, it is kept, and <code>/smarttokensaver handoff note</code> shows it.</p>
 
   <h2 id="window">The compaction window</h2>
-  <p>Opus 5.5 and Fable 5.2 can hold one million tokens, and by default Claude Code lets a chat grow to almost that before it compacts. Every message rereads the whole chat: a chat at 800k pays for 800k tokens on every message, even for a short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving. The default is 300k; such a chat compacts at about 267k.</p>
+  <p>Every message rereads the whole chat: a chat at 800k pays for 800k tokens on every message, even for a short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving. The default is 400k; such a chat compacts at about 367k. Claude Code now sets 400k itself on Opus 5.5 and Sonnet 5.5; on Haiku 5.5 and Fable 5.2 it still lets a chat grow to 1M.</p>
 
   <h3 id="window-savings">What a limit saves</h3>
   <p>Seven weeks of one heavy user's real chats, replayed message by message under different limits, at list price:</p>
@@ -247,18 +250,18 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
     <thead><tr><th>Window</th><th>Cost vs. no limit (1M)</th><th>Cost vs. 400k</th><th>Compactions per week</th></tr></thead>
     <tbody>
       <tr><td>200k</td><td>−32 %</td><td>−13 %</td><td>131</td></tr>
-      <tr class="pick"><td>300k (recommended)</td><td>−30 %</td><td>−9 %</td><td>40</td></tr>
-      <tr><td>400k</td><td>−23 %</td><td>±0</td><td>20</td></tr>
+      <tr><td>300k</td><td>−30 %</td><td>−9 %</td><td>40</td></tr>
+      <tr class="pick"><td>400k (recommended)</td><td>−23 %</td><td>±0</td><td>20</td></tr>
       <tr><td>600k</td><td>−12 %</td><td>+14 %</td><td>9</td></tr>
       <tr><td>No limit (1M)</td><td>±0</td><td>+29 %</td><td>4</td></tr>
     </tbody>
   </table></div>
-  <p id="window-expect">The saving comes only from chats that grow past the limit. If you mostly ask short questions in fresh chats, expect little. If you work in long sessions, expect those sessions to cost about half; across everything, about a third less than without a limit.</p>
-  <p id="window-300k"><strong>Why 300k and not less:</strong> below 300k the saving flattens (250k saves only 3 % more), while compactions keep doubling, and each one takes about a minute and a half and drops detail from the chat. The full measurement, with what is not known yet, is in the <a href="https://github.com/rimford/smart-token-saver/blob/main/docs/compaction-window.md">documentation</a>.</p>
+  <p id="window-expect">The saving comes only from chats that grow past the limit. If you mostly ask short questions in fresh chats, expect little. If you work in long sessions, expect a clear drop there; across everything, 400k came out about a quarter cheaper than no limit.</p>
+  <p id="window-300k"><strong>Why 400k and not 300k:</strong> the replay promised 9 % more, but in real use 300k cost about the same (−0.7 %) and compacted twice as often. Each compaction takes about a minute and a half and drops detail from the chat. The full measurement, with what is not known, is in the <a href="https://github.com/rimford/smart-token-saver/blob/main/docs/compaction-window.md">documentation</a>.</p>
 
   <h3>Changing it</h3>
   <ul>
-    <li>Settings → <em>Context size</em> → <em>New chats</em>, or <code>/smarttokensaver window 350k</code> for any value from 100k to 1M. <em>Claude Code default</em> leaves the limit to Claude Code.</li>
+    <li>Settings → <em>Context size</em> → <em>New chats</em>, or <code>/smarttokensaver window 350k</code> for any value from 100k to 1M. <em>Claude Code default</em> leaves the limit to Claude Code (400k on Opus 5.5 and Sonnet 5.5, 1M on Haiku 5.5 and Fable 5.2).</li>
     <li>If your organization sets a limit, it wins, and the card says so.</li>
   </ul>
   <h3>Context size for one chat</h3>
@@ -269,7 +272,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
     <li>Or type <code>/smarttokensaver window this 500k</code>, and <code>/smarttokensaver window this reset</code> to undo it.</li>
   </ul>
   <p>The card says <em>asked</em> until Claude Code confirms the size, then <em>in use</em>. A bigger window isn't free: every message reads the whole chat. Use it when losing detail would hurt more than the extra cost.</p>
-  <p>Everything that depends on the limit adjusts itself: the ring, the cold bar, the "getting swamped" warning (from 227k at 300k, from 507k at 1M) and the handoff check.</p>
+  <p>Everything that depends on the limit adjusts itself: the ring, the cold bar, the "getting swamped" warning (from 267k at 400k, from 507k at 1M) and the handoff check.</p>
   <h3>When the plugin can't set it</h3>
   <p>Some organizations don't let plugins change Claude Code settings. The plugin notices that, says so at the top of the Context size card and in the setup, and offers the way that works:</p>
   <ul>
@@ -283,12 +286,12 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>Open Settings with ⚙ in the bar or under the prompt, or with <code>/smarttokensaver settings</code>. The overview shows one card per part, each with a short line on what is set. Click a card to open it; <em>← Settings</em> top left goes back. Every change saves itself the moment you make it; <em>✓ Saved</em> shows top right for a moment, and the change reaches every open chat within a few seconds. Each open card has one row per setting: its name, the control, and a short line on what it does. The <em>Guide</em> button top right, next to ✕, opens the matching section of this page.</p>
 
   <h3 id="settings-effort">Effort</h3>
-  <p>The overview line says the lean and the limits, for example <em>Balanced · low to high</em>.</p>
+  <p>The overview line says <em>Default · Smart is off</em>, or with Smart on the lean and the limits, for example <em>Smart · Cheaper, low to medium</em>.</p>
   <div class="table"><table class="defs"><tbody>
-    <tr><td>Lean</td><td>Five stops from <em>Cheapest</em> to <em>Smartest</em>. <em>Balanced</em> (recommended) lets Haiku 5.5 decide alone. <em>Cheaper</em> and <em>Smarter</em> only tip close calls, when Haiku is torn between two levels; <em>Cheapest</em> and <em>Smartest</em> move more messages down or up.</td></tr>
-    <tr><td>Limits</td><td><em>Min</em> and <em>Max</em>: the lowest and highest level Smart may pick (default Low to High).</td></tr>
+    <tr><td>Lean</td><td>Five stops from <em>Cheapest</em> to <em>Smartest</em>. <em>Cheaper</em> (recommended) and <em>Smarter</em> only tip close calls, when Haiku is torn between two levels, down or up. <em>Balanced</em> lets Haiku 5.5 decide alone; <em>Cheapest</em> and <em>Smartest</em> move more messages down or up.</td></tr>
+    <tr><td>Limits</td><td><em>Min</em> and <em>Max</em>: the lowest and highest level Smart may pick (default Low to Medium).</td></tr>
     <tr><td>Subagents</td><td>Off by default: subagents run at the chat's effort. On, Smart reads each subagent's task first and picks its effort, Medium or more.</td></tr>
-    <tr><td>Save mode</td><td>Keeps Smart at Medium or below until the usage limit resets. The Running low band offers the same switch (see <a href="#save-mode">Save mode</a>).</td></tr>
+    <tr><td>Save mode</td><td>Keeps Smart at Medium or below until the usage limit resets; it only does something with Smart (or Subagents) on and Max above Medium. The Running low band offers the same switch (see <a href="#save-mode">Save mode</a>).</td></tr>
   </tbody></table></div>
   <p class="cap">Commands: <code>/smarttokensaver auto</code> switches Smart on and off, <code>/smarttokensaver save</code> switches Save mode, <code>/smarttokensaver stats</code> sums up the efforts of this chat.</p>
 
@@ -319,9 +322,9 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p class="cap">Commands: <code>/smarttokensaver handoff</code> writes a quick handoff at once with your last choice, <code>/smarttokensaver handoff full</code> a full one.</p>
 
   <h3 id="settings-context">Context size</h3>
-  <p>The overview line says the size new chats get and, when this chat runs on another one, that too: <em>New &amp; current: 300k</em>, or <em>New: 300k / Current: 400k</em>.</p>
+  <p>The overview line says the size new chats get and, when this chat runs on another one, that too: <em>New &amp; current: 400k</em>, or <em>New: 400k / Current: 300k</em>.</p>
   <div class="table"><table class="defs"><tbody>
-    <tr><td>New chats</td><td>The compaction window every new chat gets (default 300k, recommended). Pick a size from the list; it saves for new chats at once.</td></tr>
+    <tr><td>New chats</td><td>The compaction window every new chat gets (default 400k, recommended). Pick a size from the list; it saves for new chats at once.</td></tr>
     <tr><td>This chat only</td><td>Another size for the chat you are in, for a task that needs more detail than a compaction keeps. New chats keep your default. The row says "in use" once Claude Code confirms the size.</td></tr>
     <tr><td>Where plugins may not set it</td><td>A line on top says so, and the card shows the <code>/autocompact</code> command with <em>Paste into chat</em> and <em>Copy</em>, or <em>Paste into new chat</em>, which opens a chat that asks Claude to write the size into your settings file for you to allow.</td></tr>
   </tbody></table></div>
@@ -382,7 +385,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   </ul>
 
   <h2 id="credits">Credits</h2>
-  <p>Smart Token Saver is based on effortless, written by <a href="https://github.com/HeyCubit/effortless">HeyCubit</a> under the MIT licence. Smart Token Saver 1.0.1 builds on effortless 1.72.0. It changes the defaults, adds the compaction window and the explanations, changes how updates work, and removes the outside judge service. The licence and both copyright notices ship with the plugin.</p>
+  <p>Smart Token Saver is based on effortless, written by <a href="https://github.com/HeyCubit/effortless">HeyCubit</a> under the MIT licence. Smart Token Saver 1.1.0 builds on effortless 1.72.0. It changes the defaults, adds the compaction window and the explanations, changes how updates work, and removes the outside judge service. The licence and both copyright notices ship with the plugin.</p>
 </main>
 
-<footer><div class="wrap"><span>Smart Token Saver 1.0.1 · 25 November 2026</span>{{FOOTER_LOGO}}</div></footer>
+<footer><div class="wrap"><span>Smart Token Saver 1.1.0 · 15 December 2026</span>{{FOOTER_LOGO}}</div></footer>

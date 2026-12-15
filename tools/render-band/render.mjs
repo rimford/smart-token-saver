@@ -94,12 +94,13 @@ const definitionOf = (file, exported) => {
 }
 const keyOf = (i) => `${i.file.replace(/-[\w-]{8}\.js$/, '')}:${i.name}`
 const sourceOf = (i) => readFileSync(join(assets, i.file), 'utf8')
-const tokensImport = importsOf.find((i) => sourceOf(i).startsWith('var e={radius:{cssVar:'))
+const tokensImport = importsOf.find((i) => /^var \w+=\{radius:\{cssVar:/.test(sourceOf(i)))
 const purifyImport = importsOf.find((i) => i.name === 't' && sourceOf(i).includes('DOMPurify') && /export\{\w+ as t\};?\s*$/.test(sourceOf(i)))
 const windowImport = importsOf.find((i) => /^function \w+\(e\)\{return e\?\(\w+\(e\)\?e:e\.ownerDocument\)\?\.defaultView\?\?null:null\}/.test(definitionOf(i.file, i.name)))
 const elementImport = importsOf.find((i) => /^function \w+\(e\)\{return e\?\.nodeType===1\?e:null\}/.test(definitionOf(i.file, i.name)))
-if (!tokensImport || !windowImport || !elementImport)
-  fail(`renderer imports changed: tokens ${!!tokensImport}, ownerWindow ${!!windowImport}, asElement ${!!elementImport}`)
+// Builds since December 2026 have no tokens import of their own any more: then there is none to run.
+if (!windowImport || !elementImport)
+  fail(`renderer imports changed: ownerWindow ${!!windowImport}, asElement ${!!elementImport}`)
 const names = rendererNames(rendererSource)
 // Newer builds keep parts of the engine's drawing code (the style setter, the image source, the ink) in app chunks of
 // their own (c<hash>-*.js). Those are run in the page like the renderer, with their own imports stubbed, in the order
@@ -236,7 +237,9 @@ function traceOf(text) {
  * (shapeTree was `hh`, then `Mm`), so each is found by what it does: a string, a property name or a shape that only
  * that function has. A miss, or two candidates, stops the run and names the function that moved.
  */
-function rendererNames(src) {
+function rendererNames(source) {
+  // Builds since December 2026 declare with var where older ones used let: read both the same way.
+  const src = source.replace(/\bvar /g, 'let ')
   const id = '[\\w$]+'
   const esc = (x) => x.replace(/[$]/g, '\\$')
   const names = {}

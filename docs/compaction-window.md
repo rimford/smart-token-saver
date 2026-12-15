@@ -1,12 +1,16 @@
 # The compaction window
 
-Opus 5.5 and Fable 5.2 can hold one million tokens, and by default Claude Code lets a chat grow to almost that before
-it compacts. Every message rereads the whole chat. A chat at 800k pays for 800k tokens on every message, even while you
-only ask a short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving, bigger
-than Smart effort or the cold-chat warning.
+Every message rereads the whole chat. A chat at 800k pays for 800k tokens on every message, even while you only ask a
+short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving, bigger than the
+cold-chat warning.
+
+The default is **400k**. Claude Code has picked up the same idea: read on 15 December 2026 with version 2.1.347, it sets
+400k itself on Opus 5.5 and Sonnet 5.5, and still lets Haiku 5.5 and Fable 5.2 grow to one million tokens. So on Opus and
+Sonnet the default changes nothing, and on the other two it is the saving below, provided Claude Code takes the size
+([where it may not](known-limitations.md#the-window-through-a-plugin-hook)).
 
 **Window and compaction point.** Claude Code compacts a chat about 33k tokens below its window. With the default of
-300k, a chat compacts at about 267k.
+400k, a chat compacts at about 367k.
 
 ## What a limit saves
 
@@ -28,15 +32,16 @@ only the limit changes. Costs are at list price.
 | --- | --- | --- | --- |
 | 200k | −32 % | −13 % | 131 |
 | 250k | −32 % | −12 % | 62 |
-| **300k (recommended)** | −30 % | −9 % | 40 |
+| 300k | −30 % | −9 % | 40 |
 | 350k | −26 % | −5 % | 29 |
-| 400k | −23 % | ±0 | 20 |
+| **400k (recommended)** | −23 % | ±0 | 20 |
 | 500k | −17 % | +7 % | 14 |
 | 600k | −12 % | +14 % | 9 |
 | No limit (1M) | ±0 | +29 % | 4 |
 
 Replay of 7 weeks (1 October to 19 November 2026), main chats and subagents. The same replay on September came out at
-−37 % for 300k against no limit. A second, independent replay (20 November) gave −9 % for 300k against 400k as well.
+−37 % for 300k against no limit. A second, independent replay (20 November) gave −9 % for 300k against 400k as well. Real use did not
+confirm those 9 %, see [below](#why-400k-and-not-300k).
 
 ## What to expect for yourself
 
@@ -50,34 +55,44 @@ The saving comes only from chats that would grow past the limit. A chat that nev
 | grow past 600k | 2 % | 43 % | about 53 % |
 | all together | 100 % | 100 % | about 31 % |
 
-2,009 chats and subagent runs, same logs. Few chats get long, but they carry most of the cost. If you mostly ask short
+2,009 chats and subagent runs, same logs, worked out for 300k. 400k saves about three quarters of that (23 % against
+30 % in the replay). Few chats get long, but they carry most of the cost. If you mostly ask short
 questions in fresh chats, expect little. If you work in long sessions (debugging, refactoring, a plan you build over a
-day), expect those sessions to cost about half. Across everything, about a third less than without a limit.
+day), expect a clear drop there. Across everything, 400k came out about a quarter cheaper than no limit.
 
-## Why 300k and not less
+## Why 400k and not 300k
 
-250k and 200k are a little cheaper still. 300k is recommended anyway:
+Until version 1.0.1 the default was 300k, because the replay promised 9 % against 400k. Then 300k ran in real use, and the
+saving did not show:
 
-- **The curve gets flat.** 400k to 300k saves 9 %. 300k to 250k saves only 3 % more, and 250k to 200k almost nothing.
-- **Compactions double with every step.** 20 a week at 400k, 40 at 300k, 62 at 250k, 131 at 200k. Each one takes about
-  a minute and a half, and each one drops detail from the chat.
-- **Small windows break first.** After a compaction Claude often rereads files it had already seen. If that costs 20k
-  tokens per compaction, 200k ends up more expensive than 400k, while 300k still saves 6 to 8 %. Under every assumption
-  tried, 300k stayed between 6 % and 11 % cheaper than 400k.
+| 300k against 400k, real use | Result |
+| --- | --- |
+| Cost of the main chats without subagents and without the extra compactions, at list prices (cache reads at 5 % of the input price) | −0.7 % (range −3 to +3 %) |
+| The same with cache reads at 10 %, as on models before 5.5 | −8 % |
+| Automatic compactions per 100 requests | 0.60 instead of 0.27, so 2.2 times as many |
+| Waiting for compactions | about 15 minutes more per week |
 
-**What is not known yet.** This is one person's work, priced at list price; the replay comes out about 5 % above the
-real bills, so trust the differences more than the dollar amounts. Whether more compactions hurt the quality of answers
-can only be guessed from how often Claude rereads files afterwards. Your mix of work will move the numbers, which is
-why the window is a setting. A second measurement with 300k against 400k on real usage is planned.
+Cache reads are what a smaller window saves, and they cost half as much on Opus 5.5 as before. What is left is eaten up by
+the extra compactions (about 2 %), and each one drops detail from the chat and makes Claude reread about 9k tokens of
+files. So 300k costs the same and interrupts more. Corrections by the user did not go up visibly.
+
+300k is still a fair choice on older models. Below that the replay's curve gets flat (300k to 250k saves 3 % more, 250k to
+200k almost nothing) while the compactions double with every step: 20 a week at 400k, 40 at 300k, 62 at 250k, 131 at 200k.
+
+**What is not known.** This is one person's work, priced at list price; the replay comes out about 5 % above the real
+bills. The real-use comparison sets two periods side by side (400k from 23 October to 19 November, 300k from 21 November
+into December 2026), adjusted for the mix of work; it is not a random split.
+Whether more compactions hurt the quality of answers can only be guessed. Your mix of work will move the numbers, which
+is why the window is a setting.
 
 ## Changing it
 
 - Settings → *Context size* → *New chats*, or `/smarttokensaver window 350000` (also `350k`, `1M`) for any value from
   100k to 1M. A default above what the current model holds is saved, and the answer says it changes nothing in this chat;
   `/smarttokensaver window this <size>` refuses a size the model cannot hold.
-- *Claude Code default* leaves the limit to Claude Code.
+- *Claude Code default* leaves the limit to Claude Code: 400k on Opus 5.5 and Sonnet 5.5, 1M on Haiku 5.5 and Fable 5.2.
 - The Context size card shows the limit of the current chat and, if different, the one new chats get
-  (*New & current: 300k*, or *New: 300k / Current: 400k*).
+  (*New & current: 400k*, or *New: 400k / Current: 300k*).
 - If your organization sets a limit, it wins, and the card says so. A limit you saved with `/autocompact` for one
   model also wins for that model, and the card says "set with /autocompact".
 
@@ -123,7 +138,7 @@ chat, and also writes it per model into the settings file. The plugin takes that
 chats stay on your default. It only removes a value whose command it handed out itself: a per-model window you set with
 `/autocompact` on your own stays in your file, also where it equals the default. Should a Claude Code version not keep
 the size in the chat, the plugin puts the value back, and the next chat you open asks: *Another window from another
-chat is still set (500k). Back to 300k?*
+chat is still set (500k). Back to 400k?*
 
 After the setup's Apply, a page asks whether this chat should switch too, with `/autocompact`, *Paste into chat* and
 *Copy*; that one is optional.

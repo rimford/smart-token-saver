@@ -8,14 +8,16 @@ are kept in the plugin's own store under `~/.claude/smarttokensaver/`, so no rel
 
 ## Effort
 
-Overview line: the lean and the limits, for example *Balanced · low to high*.
+Overview line: *Default · Smart is off*, or with Smart on the lean and the limits, for example *Smart · Cheaper, low to
+medium*. The Smart / Default switch itself is in the bar (option `smartEffort`, off by default; the switch wins once
+used).
 
 | Row | What it does | Option |
 | --- | --- | --- |
-| Lean | Five stops from *Cheapest* to *Smartest*. *Balanced* lets Haiku 5.5 decide alone. *Cheaper* and *Smarter* only tip close calls; *Cheapest* and *Smartest* move more messages down or up. | `effortBias` (−2 to 2) |
-| Limits | *Min* and *Max*: the lowest and highest level Smart may pick (default Low to High). | `effortFloor`, `effortCeiling` |
+| Lean | Five stops from *Cheapest* to *Smartest*. *Cheaper* (default) and *Smarter* only tip close calls, down or up; *Balanced* lets Haiku 5.5 decide alone; *Cheapest* and *Smartest* move more messages down or up. | `effortBias` (−2 to 2) |
+| Limits | *Min* and *Max*: the lowest and highest level Smart may pick (default Low to Medium). | `effortFloor`, `effortCeiling` |
 | Subagents | Off by default: subagents run at the chat's effort. On, Smart reads each subagent's task first and picks its effort, Medium or more. | `helpers` |
-| Save mode | Keeps Smart at Medium or below until the usage limit resets. | per chat |
+| Save mode | Keeps Smart at Medium or below until the usage limit resets. Does something only with Smart (or *Subagents*) on and Max above Medium. | per chat |
 
 ## Model
 
@@ -23,7 +25,7 @@ Overview line: whether the chat keeps its model.
 
 | Row | What it does | Option |
 | --- | --- | --- |
-| Simple prompts | *Always the chat's* (default): every message keeps your model, only the effort changes. *Cheaper when it can* lets Haiku 5.5 or Sonnet 5.5 answer simple messages. Experimental: the prompt cache belongs to one model, so the other model reads the whole chat again at full price, which often costs more than the cheaper model saves. It only pays on short chats or after a long pause, and the answer can differ in style. Kept to measure it, not as a recommendation. | `modelAuto` |
+| Simple prompts | *Always the chat's* (default): every message keeps your model, only the effort changes. *Cheaper when it can* works only with Smart on and lets Haiku 5.5 or Sonnet 5.5 answer simple messages. Experimental: the prompt cache belongs to one model, so the other model reads the whole chat again at full price, which often costs more than the cheaper model saves. It only pays on short chats or after a long pause, and the answer can differ in style. Kept to measure it, not as a recommendation. | `modelAuto` |
 | Summaries | Who writes the summary when a chat compacts. *Auto*: Haiku 5.5 on a cold cache, the chat's model on a warm one. *Chat's model*: always the chat's model. Where your organization keeps plugins out of compaction, a note says the chat's model writes every summary. | `compactWith` |
 
 ## Customize
@@ -55,7 +57,7 @@ Overview line: *New & current: 300k*, or *New: 300k / Current: 400k*. See
 
 | Row | What it does |
 | --- | --- |
-| New chats | The compaction window every new chat gets (default 300k). Option `compactWindow`. |
+| New chats | The compaction window every new chat gets (default 400k). Option `compactWindow`. |
 | This chat only | Another size for the chat you are in. New chats keep your default. The row says "in use" once Claude Code confirms the size. |
 | Where plugins may not set it | A line on top says so, and the card shows the `/autocompact` command with *Paste into chat* and *Copy*, or *Paste into new chat*. |
 

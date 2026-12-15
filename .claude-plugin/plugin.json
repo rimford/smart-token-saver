@@ -1,7 +1,7 @@
 {
   "name": "smarttokensaver",
-  "version": "1.0.1",
-  "description": "Smart Token Saver: picks how hard Claude thinks per message, shows when a chat gets expensive, and compacts or hands off in one click. Smart Token Saver is based on effortless by HeyCubit (MIT).",
+  "version": "1.1.0",
+  "description": "Smart Token Saver: shows when a chat gets expensive, compacts or hands off in one click, and can pick how hard Claude thinks per message. Smart Token Saver is based on effortless by HeyCubit (MIT).",
   "author": { "name": "rimford", "url": "https://github.com/rimford" },
   "homepage": "https://github.com/rimford/smart-token-saver",
   "repository": "https://github.com/rimford/smart-token-saver",
@@ -25,11 +25,21 @@
         "copy"
       ]
     },
+    "smartEffort": {
+      "type": "string",
+      "title": "Smart effort",
+      "description": "on: Haiku 5.5 picks the effort per prompt, between Min and Max. off (default): every prompt runs at the effort set in the app; measured, staying on Medium was cheaper than Smart up to High. The Smart / Default switch in the bar overrides this once used.",
+      "default": "off",
+      "options": [
+        "on",
+        "off"
+      ]
+    },
     "effortBias": {
       "type": "string",
       "title": "Lean",
-      "description": "-2 cheapest to 2 smartest. Tips Haiku 5.5's close calls that way; sure calls stay. 0: Balanced, as Haiku 5.5 says.",
-      "default": "0",
+      "description": "-2 cheapest to 2 smartest. Tips Haiku 5.5's close calls that way; sure calls stay. -1 (default): Cheaper. 0: Balanced, as Haiku 5.5 says.",
+      "default": "-1",
       "options": [
         "-2",
         "-1",
@@ -55,7 +65,7 @@
       "type": "string",
       "title": "Max effort",
       "description": "Smart never picks a higher effort than this.",
-      "default": "high",
+      "default": "medium",
       "options": [
         "low",
         "medium",
@@ -187,8 +197,8 @@
     "compactWindow": {
       "type": "string",
       "title": "Context size (new chats)",
-      "description": "The compaction window in tokens, e.g. 300000. Claude Code compacts a chat about 33k below it (at 267k for 300000). default: Claude Code's own. Set by the plugin for its sessions. Where Claude Code skips the plugin's hook, the plugin writes it to ~/.claude/settings.json (backup beside it) and says so. A managed setting always wins.",
-      "default": "300000"
+      "description": "The compaction window in tokens, e.g. 400000. Claude Code compacts a chat about 33k below it (at 367k for 400000). default: Claude Code's own per model. Set by the plugin for its sessions. Where Claude Code skips the plugin's hook, the plugin writes it to ~/.claude/settings.json (backup beside it) and says so. A managed setting always wins.",
+      "default": "400000"
     },
     "measureLog": {
       "type": "string",

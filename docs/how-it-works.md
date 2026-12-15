@@ -27,14 +27,15 @@ Plugins load when a chat starts, so the chat you installed from doesn't show the
 opens above the prompt:
 
 1. A welcome page says what the plugin does.
-2. **Effort**: how much Smart should lean cheaper or smarter. Five stops: Cheapest, Cheaper, Balanced (the middle,
-   recommended), Smarter, Smartest.
-3. **Compaction window**: 300k is recommended; *Individual* takes your own size. The sizes also list the one this chat
+2. **Effort**: who picks it. *Default* (recommended): every message runs at the effort set in the app. *Smart*: Haiku
+   5.5 picks per message. How Smart leans and how far it may go is in Settings → Effort.
+3. **Compaction window**: 400k is recommended; *Individual* takes your own size. The sizes also list the one this chat
    runs on (say *350k (this chat)*).
 4. **Panels**: follow the app, or always dark or always light.
 
-The answers are saved on *Finish*; closing the setup early keeps them as a draft, and the next setup starts from it.
-On a model whose window is 300k or less the compaction step is skipped: there is nothing to set. A green *Setup complete* then sums up what was set: effort, the compaction size for
+The answers are saved on *Finish*. Closing the setup early keeps what you picked so far, except Smart: that goes on only
+with *Finish*.
+On a model whose window is 400k or less the compaction step is skipped: there is nothing to set. A green *Setup complete* then sums up what was set: effort, the compaction size for
 new chats and for this chat, and the panels. If the setup was open in several chats, finishing it in one closes it in
 the others. `/smarttokensaver setup` runs it again at any time.
 
@@ -48,25 +49,25 @@ Where the plugin cannot set the window itself, the window step has extra buttons
 ## The bar
 
 ```
-High · Opus 5.5    ◔ 123k / 300k (41%)    cache 47:12    Reduce context    Smart | Default    ⚙
+Medium · Opus 5.5    ◔ 123k / 400k (31%)    cache 47:12    Reduce context    Smart | Default    ⚙
 ```
 
 | Part | Meaning |
 | --- | --- |
-| `High · Opus 5.5` | The effort for this message and the model, named with its version from the model id. Hover it to see why Smart picked it. |
-| `◔ 123k / 300k (41%)` | How full the chat is in tokens and percent, and the window it compacts at, both as Claude Code reports them (the same figures as `/context`). It says *default* when Claude Code's own window is in force. Each chat shows its own window, and the figure is read again after every reply, so an `/autocompact` you just ran shows up at once. |
+| `Medium · Opus 5.5` | With Smart on: the effort it picked for this message and the model, named with its version from the model id. Hover it to see why. |
+| `◔ 123k / 400k (31%)` | How full the chat is in tokens and percent, and the window it compacts at, both as Claude Code reports them (the same figures as `/context`). It says *default* when Claude Code's own window is in force. Each chat shows its own window, and the figure is read again after every reply, so an `/autocompact` you just ran shows up at once. |
 | `cache 47:12` | Time until the cache goes cold. Yellow from 20 minutes, red from 5, then ❄ Cold. |
 | `→\|← Reduce context` / `Handoff` | Usually *Reduce context*: it opens the compact bar. It changes to Handoff when Haiku 5.5 thinks a fresh chat would work better, for example because the task is done and you start something new; Compact then sits beside it. |
 | `Smart` / `Default` | The switch. *Smart* picks the effort for each message, *Default* keeps the effort the chat has in the app. With Default, the word on the left says what the chat runs on, as the app's footer does, for example *Opus 5.5 · Medium*. |
 | `⚙` | Opens Settings (pressed again, closes them). Before the setup is done, the same place offers the setup. |
 | Orange mark | The plugin's logo. It pulses softly while Smart decides the effort for your message. |
 
-Claude Code compacts about 33k tokens below the window: a 300k window compacts at about 267k. The bar's ring counts
+Claude Code compacts about 33k tokens below the window: a 400k window compacts at about 367k. The bar's ring counts
 against the window; the "getting swamped" band names both (*308k / 400k (77%) · compacts at 367k*).
 
 When you resume a long chat, Claude Code can give that chat a bigger window than it reports. Once the chat grows past
 the reported point without compacting, the plugin uses the bigger window for the ring, the alerts and the bar, so you
-never see something like *335k / 300k*.
+never see something like *435k / 400k*.
 
 ### Buttons only: the row under the prompt
 
@@ -91,17 +92,21 @@ the drawing in progress. This keeps a panel from showing an older drawing than t
 
 ## Smart effort
 
-With Smart on, Haiku 5.5 reads a message before it goes out and picks Low, Medium or High. Not every message is
+Smart is off by default: every message runs at the effort set in the app, and Medium there suits most work. Over four
+weeks of real use, Smart up to High cost 24.8 % more than staying on Medium
+([Measurements](measurements.md#smart-against-staying-on-medium)).
+
+With Smart on, Haiku 5.5 reads a message before it goes out and picks Low or Medium, or higher where you raise the limit. Not every message is
 judged: a short follow-up ("go", "ok", "yes") keeps the effort of the step before unless Claude just asked a question,
 a level you name is taken as said, and Claude Code's own slash commands are left alone. Until the first message of a
 chat, no level shows. "What does this function
-do?" gets Low. "Find why the totals are off across these three jobs" gets High. It takes about a second and uses your
+do?" gets Low. "Find why the totals are off across these three jobs" gets Medium, or High with Max at High. It takes about a second and uses your
 own Claude login.
 
-- **Range.** Smart stops at High by default. The two levels above it cost a lot more and rarely help in everyday work.
-  Settings → Effort → *Limits* changes the range.
-- **Lean.** *Balanced* lets Haiku 5.5 decide alone. *Cheaper* and *Smarter* only tip close calls; *Cheapest* and
-  *Smartest* move more messages down or up.
+- **Range.** Smart picks between Low and Medium by default. Settings → Effort → *Limits* changes the range. High and
+  above is where the measured extra cost came from.
+- **Lean.** *Cheaper* (the default) sends close calls between two levels to the lower one. *Balanced* lets Haiku 5.5
+  decide alone, *Smarter* sends close calls up; *Cheapest* and *Smartest* move more messages down or up.
 - **A level you name wins.** "use max effort for this" is taken as said, without asking Haiku. A level that is only
   quoted or talked about ("what does `high` mean?", "the button says "max"") is not an order: Haiku decides as usual.
 - **Your own change wins.** If you change the effort in the app, the switch goes to Default at your next message and
@@ -132,7 +137,8 @@ Your Claude plan has two usage limits: one for the last 5 hours and one for the 
 band shows above the prompt: **Running low · 80% of your weekly limit used · resets Tue 08:00**. It names the fuller of
 the two limits and when it resets.
 
-**Save mode** stretches what's left. While it's on, Smart effort picks at most Medium. A message Smart would have sent
+**Save mode** stretches what's left. It is there for Smart with a *Max* above Medium: with Smart and *Subagents* off, or Max at
+Medium (the default), there is nothing to cap, and the band leaves the button out. While it's on, Smart effort picks at most Medium. A message Smart would have sent
 at High goes at Medium; Low and Medium stay as they are.
 
 - **Turn it on** with *Save mode* in the band (`s` in the terminal), with the switch in Settings → Effort (at any time,
@@ -222,7 +228,16 @@ points Full at your own handoff skill or command.
 | --- | --- |
 | Clear & wait (recommended) | The chat is cleared. The new chat sums up in two lines where things stand and waits. You check the note before anything runs. |
 | Clear & carry on | The chat is cleared and the new chat starts on the next step right away. Faster, but it works from a note you haven't read. |
-| Keep chat & copy | Nothing is cleared. The note goes to your clipboard. |
+| Keep chat & copy | Nothing is cleared. The note goes to your clipboard; you open a new chat yourself and paste it there. |
+
+**Which one?** *Quick* with *Clear & wait* fits most handoffs: the same window carries on, with an empty context and the
+note as its first message. Take *Keep chat & copy* when the old chat should stay open as it is, for example to look
+things up in it or to continue in another project.
+
+**What clearing does.** It empties what Claude reads with each message, so the next one is cheap again. It does not
+delete the conversation: Claude Code starts a new transcript file and leaves the old one under `~/.claude/projects/`.
+`claude --resume`, run in the project's folder, lists it. Claude Code removes old transcripts after a while (30 days
+unless you set `cleanupPeriodDays`).
 
 ### What keeps a handoff safe
 

@@ -35,7 +35,7 @@ const DESK_BAND = { plugin: 'smarttokensaver', surface: 'desktop', ...BAND } as 
 const IDLE_BAND = { plugin: 'smarttokensaver', surface: 'desktop', ...BAND, props: { ...BAND.props, isWorking: false } } as never
 
 describe('render rig', () => {
-  test('dump the desktop band', { options: { layout: 'default', ...P.options } } as never, async ($, on) => {
+  test('dump the desktop band', { options: { layout: 'default', smartEffort: 'on', ...P.options } } as never, async ($, on) => {
     // --trace: the patched copy reports each ui.render of the band as a store write of '__rigRenders', taken here (the
     // test's hooks are the one channel the mod's module and this one share).
     let rigRenders = 0

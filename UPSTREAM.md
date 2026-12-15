@@ -8,6 +8,7 @@ notices are in [LICENSE](LICENSE) and stay with every copy.
 | Smart Token Saver | effortless base | Upstream commit | Date |
 | --- | --- | --- | --- |
 | 1.0.0 | 1.72.0 | 7912a6c | 2026-11-23 |
+| 1.1.0 | 1.72.0 | 7912a6c | 2026-12-15 |
 
 `UPSTREAM_BASE` in `hooks/names.ts` holds the base version the code compares new upstream releases against. Change it
 together with a new row here.
@@ -17,7 +18,7 @@ together with a new row here.
 - **Name and home.** Plugin id `smarttokensaver`, command `/smarttokensaver`, files under `~/.claude/smarttokensaver/`.
 - **Judge.** Haiku 5.5 through the person's own login only. The outside judge service (TypeSafe/Jev) is gone: no
   setting, no setup step, no key file, no environment variables.
-- **Compaction window.** A setting (default 300k) that a `settings.read` hook adds to the merged settings, never over a
+- **Compaction window.** A setting (default 400k) that a `settings.read` hook adds to the merged settings, never over a
   managed value. "This chat only" gives one chat a bigger window for that session.
 - **Thresholds from the trigger.** The ring, the cold band, the swamp alert and the handoff check follow the point
   where Claude Code compacts, not the model's window.
@@ -34,7 +35,7 @@ together with a new row here.
   off. Nobody else sees them.
 - **Other installs.** The setup finds any `effortless@*` install and Smart Token Saver from another marketplace, and
   offers to remove it.
-- **Defaults.** Effort ceiling High, handoff "Clear & wait", model switching off, theme Navy & orange (one constant, `DEFAULT_THEME`). A Neutral theme sits beside it in the picker.
+- **Defaults.** Smart effort off; once on, lean Cheaper and ceiling Medium. Handoff "Clear & wait", model switching off, theme Navy & orange (one constant, `DEFAULT_THEME`). A Neutral theme sits beside it in the picker.
 - **Texts.** Every label, hover and toast rewritten in plain English. The only contact line is `SUPPORT_HINT` in
   `hooks/names.ts`, empty by default; a fork may set it, and it then shows in the About card.
 - **Removed.** Website, report worker, sister plugin, release scripts, dev channels, public release lists.

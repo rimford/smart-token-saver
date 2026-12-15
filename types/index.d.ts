@@ -44,6 +44,8 @@ export type HandoffChoice = { kind: 'quick' | 'full'; after: HandoffAfter }
 /** The settings panel's unsaved changes, by field, as the settings store them (strings). */
 export type SettingsDraft = {
   bias?: string
+  /** on or off: the setup's Smart choice (off: every prompt runs at the app's effort). */
+  smartEffort?: string
   floor?: string
   ceiling?: string
   handoffAfter?: string
@@ -138,8 +140,8 @@ export type FileTouch = {
 declare module 'claude-code' {
   interface PluginState {
     smarttokensaver: {
-      /** Auto on effort: every prompt is judged and its effort applied. */
-      isAuto: boolean
+      /** Auto on effort: every prompt is judged and its effort applied. null: never switched, the smartEffort setting counts. */
+      isAuto: boolean | null
       /** The last change Auto made to the effort, shown for a moment as "Low → High". */
       switched: { from: Effort; to: Effort } | null
       /** What the prompts Auto steered cost this session, measured (see Spent). */

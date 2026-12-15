@@ -4,9 +4,10 @@
 export const CONFIG_DEFAULTS: Readonly<Record<string, string>> = {
   "handoffSkill": "",
   "handoffAfter": "confirm",
-  "effortBias": "0",
+  "smartEffort": "off",
+  "effortBias": "-1",
   "effortFloor": "low",
-  "effortCeiling": "high",
+  "effortCeiling": "medium",
   "hide": "reason",
   "modelAuto": "off",
   "helpers": "off",
@@ -18,6 +19,6 @@ export const CONFIG_DEFAULTS: Readonly<Record<string, string>> = {
   "layout": "default",
   "terminalPlace": "top",
   "abControl": "0",
-  "compactWindow": "300000",
+  "compactWindow": "400000",
   "measureLog": "off"
 }

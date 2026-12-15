@@ -16,9 +16,10 @@ const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 
 // Most tests below were written for the footer's buttons: they run in the minimal look unless they name another.
 // The dashboard's own tests pass { layout: 'default' }. The drawing tests check upstream's violet hexes, so they run in
-// the violet theme; the navy & orange default has its own tests under 'theme'.
+// the violet theme; the navy & orange default has its own tests under 'theme'. They were also written for Smart on,
+// Balanced, up to High, and a 300k window; the 1.1.0 defaults (Smart off, Cheaper, Medium, 400k) have their own tests.
 type Opts = Parameters<typeof baseTest>[1]
-const minimal = (o?: Record<string, unknown>) => ({ ...(o ?? {}), options: { layout: 'minimal', theme: 'violet', ...((o?.options as object) ?? {}) } })
+const minimal = (o?: Record<string, unknown>) => ({ ...(o ?? {}), options: { layout: 'minimal', theme: 'violet', smartEffort: 'on', effortBias: '0', effortCeiling: 'high', compactWindow: '300000', ...((o?.options as object) ?? {}) } })
 const test = ((name: string, a: unknown, b?: unknown) =>
   b === undefined
     ? baseTest(name, minimal() as Opts, a as never)
@@ -1295,9 +1296,10 @@ describe('judge choice (plugin settings)', () => {
     expect(readConfig({})).toEqual({
       handoffSkill: '',
       handoffAfter: 'confirm',
-      bias: 0,
+      bias: -1,
+      smartEffort: 'off',
       floor: 'low',
-      ceiling: 'high',
+      ceiling: 'medium',
       hide: ['reason'],
       swampAt: 0,
       layout: 'default',
@@ -1310,8 +1312,11 @@ describe('judge choice (plugin settings)', () => {
       appearance: 'auto',
       abControl: 0,
       measureLog: 'off',
-      compactWindow: 300_000,
+      compactWindow: 400_000,
     })
+    // A saved 0 is Balanced, not the default.
+    expect(readConfig({ effortBias: '0' }).bias).toBe(0)
+    expect(readConfig({ effortBias: 'x' }).bias).toBe(-1)
     // "haiku" (Haiku always) is gone: a saved one reads as Auto.
     expect(readConfig({ compactWith: 'haiku' }).compactWith).toBe('auto')
     expect(readConfig({ compactWith: 'session' }).compactWith).toBe('session')
@@ -1411,7 +1416,7 @@ describe('setup guide', () => {
     const band = await $.ui.mount(DESK)
     // The welcome page first: Next only.
     await band.press({ key: 'setup-next' })
-    await band.press({ key: 'setup-bias4' })
+    await band.press({ key: 'setup-smart-off' })
     for (let i = 0; i < 5 && !(await band.find({ key: 'setup-done' })); i++) await band.press({ key: 'setup-next' })
     await band.press({ key: 'setup-done' })
     await band.unmount()
@@ -1421,7 +1426,7 @@ describe('setup guide', () => {
     await $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true } as never)
     await $.command.run({ command: 'smarttokensaver', args: 'settings' })
     const panel = await $.ui.mount(DESK)
-    expect(await drawn(panel)).toContain('Smartest')
+    expect(await drawn(panel)).toContain('Default · Smart is off')
     await panel.unmount()
   })
 
@@ -1440,7 +1445,7 @@ describe('setup guide', () => {
     await panel.unmount()
   })
 
-  test('the steps run intro, lean, window, look, done; the window step only where the model holds more than 300k', () => {
+  test('the steps run intro, lean, window, look, done; the window step only where the model holds more than 400k', () => {
     expect(setupSteps(true)).toEqual(['intro', 'lean', 'window', 'look', 'done'])
     expect(setupSteps(false)).toEqual(['intro', 'lean', 'look', 'done'])
     expect(setupSteps(true, true)).toEqual(['intro', 'other', 'lean', 'window', 'look', 'done'])
@@ -1463,6 +1468,7 @@ describe('setup guide', () => {
     expect(setupCounter('look')).toBe('3/3')
     expect(setupCounter('done')).toBe('')
     expect(windowStepNeeded(1_000_000)).toBe(true)
+    expect(windowStepNeeded(400_000)).toBe(false)
     expect(windowStepNeeded(200_000)).toBe(false)
     expect(windowStepNeeded(undefined)).toBe(false)
   })
@@ -1478,14 +1484,14 @@ describe('setup guide', () => {
     // The welcome page first: Next only.
     await band.press({ key: 'setup-next' })
     // 1/2 the lean is the first question; Back returns to the welcome page.
-    expect(await band.find({ key: 'setup-bias2' })).toBeDefined()
+    expect(await band.find({ key: 'setup-smart-off' })).toBeDefined()
     expect(await band.find({ key: 'setup-back' })).toBeDefined()
     await clickable(band, 'setup-actions')
     // Branded: the name in the accent, the step counter beside it, the question, the stop explained in full, a guide link.
     expect(await drawn(band)).toContain(`"color":"${adaptHex('#a79cf7', 'text')}"`)
     expect(await drawn(band)).toContain('✦ Smart Token Saver setup  1/2')
-    expect(await drawn(band)).toContain('How should Smart pick the effort?')
-    expect(await drawn(band)).toContain('Balanced (recommended): ')
+    expect(await drawn(band)).toContain('Who picks the effort?')
+    expect(await drawn(band)).toContain('◉ Smart')
     expect(await drawn(band)).toContain('Effort is how long Claude thinks')
     // The guide is a button top right in the setup's header.
     expect(await band.find({ key: 'setup-guide' })).toBeDefined()
@@ -1494,9 +1500,10 @@ describe('setup guide', () => {
     expect(first).toContain('"type":"Svg"')
     expect(first).not.toContain('"isInteractive":true')
     expect(first).toContain('url(#dots)')
-    await band.press({ key: 'setup-bias4' })
-    expect(await drawn(band)).toContain('Smartest: ')
-    expect(await drawn(band)).toContain(`{"color":"${adaptHex('#a79cf7', 'text')}"},"children":["──"]`)
+    await band.press({ key: 'setup-smart-off' })
+    expect(await drawn(band)).toContain('◉ Default')
+    expect(await drawn(band)).toContain('Default (recommended): every prompt runs at the effort set in the app.')
+    expect(testStore.get('isAuto')).toBeUndefined()
     // Nothing is saved yet: each saved setting reloads the plugin and puts a notice in the chat.
     expect(set).toEqual([])
     await band.press({ key: 'setup-next' })
@@ -1516,9 +1523,9 @@ describe('setup guide', () => {
     // Finish saves, then the done step says what is in force, in green with a check, and only closes.
     await band.press({ key: 'setup-next' })
     expect(set).toEqual([
-      { key: 'smarttokensaver.effortBias', value: '2' },
       { key: 'smarttokensaver.appearance', value: 'light' },
     ])
+    expect(testStore.get('isAuto')).toBe(false)
     expect(await drawn(band)).toContain('Setup complete')
     expect(await drawn(band)).toContain('Changed your mind? Click ⚙ under the prompt')
     expect(await band.find({ key: 'setup-back' })).toBeUndefined()
@@ -1532,7 +1539,7 @@ describe('setup guide', () => {
     await $.command.run({ command: 'smarttokensaver', args: 'setup' })
     const again = await $.ui.mount(DESK)
     await again.press({ key: 'setup-next' })
-    expect(await again.find({ key: 'setup-bias2' })).toBeDefined()
+    expect(await again.find({ key: 'setup-smart-off' })).toBeDefined()
     await again.unmount()
   })
 
@@ -1574,9 +1581,9 @@ describe('setup guide', () => {
     await band.press({ key: 'setup-next' })
     await band.press({ key: 'setup-next' })
     expect(await drawn(band)).toContain('When should a chat be compacted?')
-    expect(await drawn(band)).toContain('300k (recommended)')
+    expect(await drawn(band)).toContain('400k (recommended)')
     await band.press({ key: 'setup-window-default' })
-    expect(await drawn(band)).toContain("Claude Code default: no size set, compacts near the full window (1M)")
+    expect(await drawn(band)).toContain('Claude Code default: no size set. Claude Code picks one per model')
     await band.press({ key: 'setup-window-400000' })
     expect(await drawn(band)).toContain('◉ 400k')
     // Own…: a typed size, checked against the model's window.
@@ -1595,6 +1602,94 @@ describe('setup guide', () => {
     await band.unmount()
   })
 
+})
+
+describe('1.1.0 defaults', () => {
+  // As shipped: no options but the look, and an empty store.
+  const shipped = (name: string, stored: Record<string, unknown>, run: ($: Engine, on: On) => Promise<void>) =>
+    baseTest(name, { options: { layout: 'minimal' } } as Opts, (async ($: Engine, on: On) => {
+      engine(on, {}, 'claude-opus-5-5', [], stored)
+      mock.clock(on)
+      on('session.start', (_$, e) => ({ cwd: e.cwd }) as never)
+      on('command.register', () => ({ value: undefined }) as never)
+      await run($, on)
+    }) as never)
+  const open = ($: Engine) => $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true } as never)
+  const say = ($: Engine, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' } } as never)
+
+  shipped('Smart is off: no judge is asked, and the effort set in the app goes out', { setupDone: true }, async ($, on) => {
+    const asked = judgeSays(on, '{"model":"opus","effort":"low","why":"x"}')
+    const sent = recordSteps(on)
+    await open($)
+    await say($, 'rename the variable foo to bar in utils.ts')
+    await step($, 'medium')
+    expect(asked.filter(q => q.includes('rename the variable'))).toEqual([])
+    expect(sent.map(x => x.effort)).toEqual(['medium'])
+  })
+
+  shipped('with Smart off, a new effort in the app goes through without a toast', { setupDone: true }, async ($, on) => {
+    const said: string[] = []
+    on('ui.toast', (_$, e) => { said.push(String((e as { text?: string }).text ?? e)); return { value: undefined } as never })
+    const sent = recordSteps(on)
+    await open($)
+    await step($, 'medium')
+    await step($, 'high')
+    expect(sent.map(x => x.effort)).toEqual(['medium', 'high'])
+    expect(said).toEqual([])
+  })
+
+  shipped('Smart switched on before the update stays on, and stops at Medium', { setupDone: true, isAuto: true }, async ($, on) => {
+    const asked = judgeSays(on, '{"model":"opus","effort":"high","why":"hard","sure":0.9}')
+    const sent = recordSteps(on)
+    await open($)
+    await say($, 'find why the totals are off across these three jobs')
+    await step($, 'low')
+    expect(sent.map(x => x.effort)).toEqual(['medium'])
+    expect(asked.filter(q => q.includes('find why the totals')).length).toBe(1)
+  })
+
+  shipped('an effort picked in the app while Smart is off leaves the smartEffort setting its say', { setupDone: true }, async ($, on) => {
+    recordSteps(on)
+    await open($)
+    await step($, 'medium')
+    await step($, 'high')
+    expect(testStore.get('isAuto')).toBeUndefined()
+  })
+
+  shipped('the first prompt after a reload (no session start) already runs with the saved limits', { setupDone: true, savedSettings: { smartEffort: 'on', effortCeiling: 'high' } }, async ($, on) => {
+    judgeSays(on, '{"model":"opus","effort":"high","why":"hard","sure":0.9}')
+    const sent = recordSteps(on)
+    await say($, 'find why the totals are off across these three jobs')
+    await step($, 'medium')
+    expect(sent.map(x => x.effort)).toEqual(['high'])
+  })
+
+  shipped('closing the setup after a look at Smart leaves it off', {}, async ($, on) => {
+    const asked = judgeSays(on, '{"model":"opus","effort":"low","why":"x"}')
+    recordSteps(on)
+    await open($)
+    const band = await $.ui.mount(DESK_BAND)
+    for (let i = 0; i < 6 && !(await band.find({ key: 'setup-smart-on' })); i++) await band.press({ key: 'setup-next' })
+    await band.press({ key: 'setup-smart-on' })
+    await band.press({ key: 'setup-close' })
+    await say($, 'rename the variable foo to bar in utils.ts')
+    await step($, 'medium')
+    expect(asked.filter(q => q.includes('rename the variable'))).toEqual([])
+    await band.unmount()
+  })
+
+  shipped('Cheaper by default: a Medium the judge is unsure of runs at Low, a sure one stays', { setupDone: true, isAuto: true }, async ($, on) => {
+    const reply = { sure: 0.5 }
+    on('model.complete', () => ({ value: { isAnswered: true as const, text: `{"model":"opus","effort":"medium","why":"x","sure":${reply.sure}}`, usage: USAGE } }))
+    const sent = recordSteps(on)
+    await open($)
+    await say($, 'apply the three steps of the plan in utils.ts')
+    await step($, 'medium')
+    reply.sure = 0.9
+    await say($, 'now work out how the two modules should talk to each other')
+    await step($, 'medium')
+    expect(sent.map(x => x.effort)).toEqual(['low', 'medium'])
+  })
 })
 
 describe('judge benchmark', () => {
@@ -2036,7 +2131,7 @@ describe('handoff', () => {
     await clickable(bar, 'handoff-row', 'relative')
     expect(await drawn(bar)).toContain('Handoff')
     // A few dim words say what the picked kind is; a line under the controls says what the picked way on does.
-    expect(await drawn(bar)).toContain('In seconds.')
+    expect(await drawn(bar)).toContain('Quick: written in seconds.')
     expect(await drawn(bar)).toContain(handoffAfterNote((await bar.find({ key: 'handoff-after' }))?.props.value as never))
     expect(await drawn(bar)).not.toContain('Quick: written from this chat')
     expect(await drawn(bar)).toContain('Compact instead')
@@ -2118,7 +2213,7 @@ describe('handoff', () => {
     await mocked.advance(1500)
     await openHandoff($, footer)
     const bar = await $.ui.mount(DESK_BAND)
-    expect(await drawn(bar)).toContain('Runs /session-handoff.')
+    expect(await drawn(bar)).toContain('Full: runs /session-handoff.')
     expect(await drawn(bar)).toContain('"value":"confirm"')
     await bar.unmount()
     await footer.unmount()
@@ -2132,7 +2227,7 @@ describe('handoff', () => {
     await openHandoff($, footer)
     const bar = await $.ui.mount(DESK_BAND)
     await bar.press({ key: 'handoff-full' })
-    expect(await drawn(bar)).toContain('Takes a turn.')
+    expect(await drawn(bar)).toContain('Full: takes a turn, checks git and saves HANDOFF.md.')
     await bar.press({ key: 'handoff-go' })
     await mocked.advance(2500)
     expect(forked).toEqual([])
@@ -2698,7 +2793,7 @@ describe('swamp band and setup entry', () => {
     const reopened = await $.ui.mount(DESK_BAND)
     expect(await drawn(reopened)).toContain('Welcome to Smart Token Saver')
     await reopened.press({ key: 'setup-next' })
-    expect(await reopened.find({ key: 'setup-bias2' })).toBeDefined()
+    expect(await reopened.find({ key: 'setup-smart-off' })).toBeDefined()
     // Past the first question, then ✕: the guide counts as seen.
     await reopened.press({ key: 'setup-next' })
     await reopened.press({ key: 'setup-close' })
@@ -2753,6 +2848,21 @@ describe('running hot and judge down', () => {
     expect(said.join(' ')).toContain('save mode on')
     await band.unmount()
   })
+
+  for (const [name, options] of [['Smart off', { smartEffort: 'off' }], ['Max at Medium', { effortCeiling: 'medium' }]] as const)
+    test(`the running-low band offers no Save mode where it would change nothing: ${name}`, { options } as never, async ($, on) => {
+      engine(on, {}, 'claude-opus-5-5', [], { setupDone: true })
+      const mocked = mock.clock(on)
+      on('session.usage', () => ({ value: { context: { tokens: 1000, window: 200_000, percent: 1 }, rateLimits: [{ kind: 'five_hour', percentUsed: 84, resetsAt: '2026-10-06T14:20:00Z' }] } }) as never)
+      await start($, on)
+      await mocked.advance(16_000)
+      const band = await $.ui.mount(DESK_BAND)
+      expect(await drawn(band)).toContain('84% of your 5h limit used')
+      expect(await band.find({ key: 'hot-save' })).toBeUndefined()
+      expect(await band.find({ key: 'hot-guide' })).toBeUndefined()
+      expect(await band.find({ key: 'hot-later' })).toBeDefined()
+      await band.unmount()
+    })
 
 })
 
@@ -2855,7 +2965,7 @@ describe('settings panel', () => {
     await panel.press({ key: 'settings-back' })
     expect(await drawn(panel)).toContain('Cheaper when it can')
     // The cards say what is set.
-    expect(await drawn(panel)).toContain('Smarter · medium to high')
+    expect(await drawn(panel)).toContain('Smart · Smarter, medium to high')
     expect(await drawn(panel)).toContain('/session-handoff · alert ')
     // About: our version and the upstream base, with credit.
     await panel.press({ key: 'settings-card-about' })
@@ -3994,7 +4104,7 @@ describe('updates', () => {
   })
 
   test('the one button says Compact, opens the compact step, and stays on a narrow bar', DESK, async ($, on) => {
-    world(on, { installed: '1.0.1', latest: '1.0.1' })
+    world(on, { installed: '1.1.0', latest: '1.1.0' })
     await start($)
     await settle()
     const wide = await $.ui.mount({ plugin: 'smarttokensaver', surface: 'desktop', ...BAND })
@@ -4015,7 +4125,7 @@ describe('updates', () => {
 
   // An upstream release is reviewed in a new session, never installed in place.
   test('Settings shows no Star link anywhere; it belongs on the Updated card only', DESK, async ($, on) => {
-    world(on, { installed: '1.0.1', latest: '1.0.1' })
+    world(on, { installed: '1.1.0', latest: '1.1.0' })
     await start($)
     await settle()
     const ui = await $.ui.mount({ plugin: 'smarttokensaver', surface: 'desktop', ...BAND })
@@ -4098,7 +4208,7 @@ describe('updates', () => {
   })
 
   test('Uninstall in Customize asks for a second press, then uninstalls this install, in its scope, and reloads', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.0.1', latest: '1.0.1', env: { HOME: '/home/t' }, installedAs: { id: 'smarttokensaver@team', scope: 'project', projectPath: '/work/p' } })
+    const w = world(on, { installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, installedAs: { id: 'smarttokensaver@team', scope: 'project', projectPath: '/work/p' } })
     on('ui.toast', () => ({ value: undefined }) as never)
     await start($)
     await settle()
@@ -4121,7 +4231,7 @@ describe('updates', () => {
   })
 
   test('Uninstall of a copy loaded from a folder (not in the plugin list) runs nothing and says why', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.0.1', latest: '1.0.1' })
+    const w = world(on, { installed: '1.1.0', latest: '1.1.0' })
     const toasts: string[] = []
     on('ui.toast', (_$, e) => {
       toasts.push(String((e as { text?: string }).text ?? e))
@@ -4144,7 +4254,7 @@ describe('updates', () => {
 
   test('Uninstall with one cached copy for two projects removes the install of this chat\'s project, in that project', DESK, async ($, on) => {
     const w = world(on, {
-      installed: '1.0.1', latest: '1.0.1', env: { HOME: '/home/t' }, root: '/work/b',
+      installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, root: '/work/b',
       // Claude Code caches one copy per marketplace, plugin and version: both project installs share the path.
       installedAll: { 'smarttokensaver@team': [{ scope: 'project', installPath: ROOT, projectPath: '/work/a' }, { scope: 'project', installPath: ROOT, projectPath: '/work/b' }] },
     })
@@ -4167,7 +4277,7 @@ describe('updates', () => {
 
   test('Uninstall: a project install at the same path for another project does not count, so the user install goes', DESK, async ($, on) => {
     const w = world(on, {
-      installed: '1.0.1', latest: '1.0.1', env: { HOME: '/home/t' }, root: '/work/b',
+      installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, root: '/work/b',
       installedAll: { 'smarttokensaver@team': [{ scope: 'user', installPath: ROOT }, { scope: 'project', installPath: ROOT, projectPath: '/work/my project' }] },
     })
     const toasts: string[] = []
@@ -4197,7 +4307,7 @@ describe('updates', () => {
 
   test('Uninstall that cannot tell which install runs (user and this project at one path) runs nothing and gives the lines', DESK, async ($, on) => {
     const w = world(on, {
-      installed: '1.0.1', latest: '1.0.1', env: { HOME: '/home/t' }, root: '/work/b',
+      installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, root: '/work/b',
       installedAll: { 'smarttokensaver@team': [{ scope: 'user', installPath: ROOT }, { scope: 'project', installPath: ROOT, projectPath: '/work/b' }] },
     })
     const toasts: string[] = []
@@ -4771,7 +4881,7 @@ describe('compaction window', () => {
     expect(windowLabel(300_000)).toBe('300k')
     expect(windowLabel(1_000_000)).toBe('1M')
     expect(windowLabel(null)).toBe('Claude Code default')
-    expect(DEFAULT_WINDOW).toBe(300_000)
+    expect(DEFAULT_WINDOW).toBe(400_000)
   })
 
   test('thresholds follow the compaction point: cold band 110k to 150k, handoff check from half, swamp of the trigger', () => {
@@ -5014,7 +5124,7 @@ describe('duplicates and other builds', () => {
     expect(w.ran).toContain('claude plugin uninstall effortless@effortless --scope user')
     expect(w.ran.join(' ')).not.toContain('smarttokensaver@')
     expect(w.toasts).toContain('Removed. Open a new chat to finish.')
-    expect(await band.find({ key: 'setup-bias2' })).toBeDefined()
+    expect(await band.find({ key: 'setup-smart-off' })).toBeDefined()
     await band.unmount()
   })
 
@@ -5027,14 +5137,14 @@ describe('duplicates and other builds', () => {
     expect(await drawn(band)).toContain('An older effortless build is also installed.')
     await band.press({ key: 'setup-other-keep' })
     expect(w.ran.filter(c => c.includes('uninstall'))).toEqual([])
-    expect(await band.find({ key: 'setup-bias2' })).toBeDefined()
+    expect(await band.find({ key: 'setup-smart-off' })).toBeDefined()
     await band.press({ key: 'setup-close' })
     await band.unmount()
     await $.command.run({ command: 'smarttokensaver', args: 'setup' })
     const again = await $.ui.mount(DESK)
     await again.press({ key: 'setup-next' })
     expect(await drawn(again)).not.toContain('also installed')
-    expect(await again.find({ key: 'setup-bias2' })).toBeDefined()
+    expect(await again.find({ key: 'setup-smart-off' })).toBeDefined()
     await again.unmount()
   })
 
@@ -5071,7 +5181,7 @@ describe('duplicates and other builds', () => {
     await new Promise(r => setTimeout(r, 50))
     const band = await $.ui.mount(DESK)
     expect(await drawn(band)).toContain('The public effortless (HeyCubit) is also installed.')
-    expect(await band.find({ key: 'setup-bias2' })).toBeUndefined()
+    expect(await band.find({ key: 'setup-smart-off' })).toBeUndefined()
     await band.press({ key: 'other-keep' })
     expect(await drawn(band)).not.toContain('also installed')
     expect(w.ran.filter(c => c.includes('uninstall'))).toEqual([])
@@ -5416,7 +5526,7 @@ describe('Lab, About and the guide', () => {
 
   test('the names and versions live in one place', () => {
     expect(PRODUCT_NAME).toBe('Smart Token Saver')
-    expect(OWN_VERSION).toBe('1.0.1')
+    expect(OWN_VERSION).toBe('1.1.0')
     expect(UPSTREAM_BASE).toMatch(VERSION_RE)
     expect(GUIDE_URL).toBe('https://rimford.github.io/smart-token-saver/guide/')
   })
@@ -6049,12 +6159,13 @@ describe('more room for this chat (R10)', () => {
     const band = await $.ui.mount(DESK_BAND)
     for (let i = 0; i < 6 && !(await band.find({ key: 'setup-window-400000' })); i++) await band.press({ key: 'setup-next' })
     const text = await drawn(band)
-    // 300k (recommended) stays picked; 350k (this chat) sits between 300k and 400k.
-    expect(text).toContain('◉ 300k (recommended)')
+    // 300k (this test's default) stays picked; 350k (this chat) sits between 300k and 400k.
+    expect(text).toContain('◉ 300k')
     expect(text).toContain('○ 350k (this chat)')
-    expect(text.indexOf('350k (this chat)')).toBeGreaterThan(text.indexOf('300k (recommended)'))
+    expect(text.indexOf('350k (this chat)')).toBeGreaterThan(text.indexOf('◉ 300k'))
     expect(text.indexOf('350k (this chat)')).toBeLessThan(text.indexOf('○ 400k'))
-    expect(text).toContain('Claude Code default (1M)')
+    expect(text).toContain('○ 400k (recommended)')
+    expect(text).toContain('○ Claude Code default')
     // This chat's size: it runs on it already, new chats do not yet (nothing in the file), so Apply saves it for them.
     await band.press({ key: 'setup-window-350000' })
     expect(await drawn(band)).toContain('This chat runs on 350k already; Apply saves it in ~/.claude/settings.json for new chats too.')

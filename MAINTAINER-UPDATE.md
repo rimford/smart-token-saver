@@ -9,7 +9,7 @@ is merged without the maintainer's explicit OK.
 | Change | Where |
 | --- | --- |
 | Names, paths, version, upstream base | `hooks/names.ts`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` |
-| Defaults (ceiling High, handoff confirm, compactWith auto, window 300k, theme navy, measureLog off) | `.claude-plugin/plugin.json`, `hooks/defaults.ts` (checked by `tools/check-defaults.mjs`) |
+| Defaults (Smart off, lean Cheaper, ceiling Medium, handoff confirm, compactWith auto, window 400k, theme navy, measureLog off) | `.claude-plugin/plugin.json`, `hooks/defaults.ts` (checked by `tools/check-defaults.mjs`) |
 | Compaction window, This chat only, thresholds from the trigger | `hooks/register.tsx` (`withWindow`, `thresholds`, `effectiveThresholds`, `readWindow`) |
 | Compact with Auto, fuller Haiku transcript | `hooks/register.tsx` (`compactPlan`, `fitTranscript`) |
 | Maintainer: Upstream updates and Measurement | `hooks/register.tsx` (Maintainer blocks), `tools/ab-report.mjs` |
@@ -17,7 +17,7 @@ is merged without the maintainer's explicit OK.
 | Navy & orange theme | `hooks/theme.ts` |
 | Desktop panels: one shell in the slot's shape, Always dark / Always light paint the plugin only | `hooks/pinned.ts`, `hooks/theme.ts` (`setPinned`, `themedEls`), `hooks/register.tsx` (`panelFrame`, `underSlot`, the AbovePrompt hook's end) |
 | One look for the plain panels: a soft orange fade and faint staggered dots, drawn once by the shell; alert bands, the setup guide and a running handoff keep their own | `hooks/pinned.ts` (`slotWash`), `hooks/register.tsx` (`ownArt`, `ownLook`, the AbovePrompt hook) |
-| Swamp band names the compaction point ("compacts at 267k"), handoff bar explains the picked way on | `hooks/register.tsx` (`untilCompaction`, `handoffAfterNote`) |
+| Swamp band names the compaction point ("compacts at 367k"), handoff bar explains the picked way on | `hooks/register.tsx` (`untilCompaction`, `handoffAfterNote`) |
 | Smart runs on the four current models (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2), each measured; Haiku 5.5 takes an effort | `hooks/register.tsx` (`cacheSafe`, `noEffort`, `withoutEffort`), `tools/effort-cache-probe` (run it before a model joins the list) |
 | No rim glow around the bar (judge, Auto on, cold band): the mark pulses instead | removed in 1.0.0 with its redraw schedule (`judgeGlowSvg`, `judgeGlowAt`, `drawGlowSteps`, `autoGlowSvg`, `coldGlowSvg`); must not come back |
 | No outside judge, no upstream self-update | removed in 1.0.0; must not come back |

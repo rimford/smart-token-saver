@@ -1,7 +1,7 @@
 # Smart Token Saver
 
-A Claude Code plugin that spends fewer tokens for you. It picks how hard Claude thinks for each message, shows when a
-chat gets expensive, and compacts or hands off a chat in one click.
+A Claude Code plugin that spends fewer tokens for you. It shows when a chat gets expensive, compacts or hands off a chat in one
+click, and can pick how hard Claude thinks for each message.
 
 Smart Token Saver is based on [effortless](https://github.com/HeyCubit/effortless) by HeyCubit (MIT).
 [UPSTREAM.md](UPSTREAM.md) lists the version it builds on and what is different.
@@ -34,22 +34,23 @@ On older Claude Code versions, add the marketplace first:
 In the desktop app you can also go to **+ → Plugins → Add marketplace**, enter `rimford/smart-token-saver` and install
 Smart Token Saver from there.
 
-Then open a new chat. Plugins load when a chat starts. A short setup opens above the prompt: how much Smart should lean
-cheaper or smarter, which compaction window to use (300k recommended) and how the panels look. Run it again any time
+Then open a new chat. Plugins load when a chat starts. A short setup opens above the prompt: who picks the effort (you
+in the app, recommended, or Smart), which compaction window to use (400k recommended) and how the panels look. Run it again any time
 with `/smarttokensaver setup`. If no bar shows up in the new chat, `/plugin` lists the plugin with the reason it did not
 load; most often Claude Code is too old.
 
 ## What it does
 
-- **Smart effort.** Before each message, Haiku 5.5 reads it and picks Low, Medium or High. A rename gets Low, a
-  refactor gets High. The **Smart / Default** switch in the bar turns it off (Default keeps the effort set in the app),
-  and picking an effort yourself also switches to Default. It runs on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2,
-  where an effort change keeps the prompt cache (measured, see `tools/effort-cache-probe`), and pauses on older models.
-- **A 300k compaction window.** Claude Code compacts a chat about 33k tokens below its window. On 1M-token models
-  that is very late, and every message rereads the whole chat until then. Smart Token Saver sets the window to 300k by
-  default, so a chat compacts at about 267k and each message rereads less. Replayed on seven weeks of real use, 300k cost about 30 % less than no limit (1M), long
-  work sessions about half, and 9 % less than 400k. Below 300k the saving flattens while compactions keep doubling.
-  Change it in Settings → Context size or with `/smarttokensaver window 400k`.
+- **A 400k compaction window.** Every message rereads the whole chat, so a chat's size is what costs most. Opus 5.5 and
+  Sonnet 5.5 get 400k from Claude Code itself by now; Haiku 5.5 and Fable 5.2 still run to 1M. Smart Token Saver asks
+  for 400k on all of them, so a chat compacts at about 367k. Where Claude Code does not take that from a plugin, the setup
+  offers to write it into your settings file. Replayed on seven weeks of real use, 400k cost 23 % less than
+  no limit (1M). Change it in Settings → Context size or with `/smarttokensaver window 300k`.
+- **Smart effort, off by default.** Switched on, Haiku 5.5 reads each message first and picks the effort, Low or Medium
+  unless you raise the limit. The **Smart / Default** switch in the bar turns it on and off (Default keeps the effort set
+  in the app), and picking an effort yourself also switches to Default. It is off because staying on Medium was cheaper
+  when measured (see below). It runs on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2, where an effort change keeps the
+  prompt cache (measured, see `tools/effort-cache-probe`), and pauses on older models.
 - **Where plugins may not set the window.** Some organisations run a policy plugin that skips this plugin's hooks or
   keeps `~/.claude/settings.json` closed to plugins. The plugin notices that, says so at the top of the Context size
   card and offers the way that works: `/autocompact <size>` with **Paste into chat** and **Copy**, or **Paste into new
@@ -63,7 +64,8 @@ load; most often Claude Code is too old.
   and saves `HANDOFF.md`). Haiku 5.5 tells you when a fresh chat would work better than compacting. The plugin never
   overwrites a draft in the prompt box: a note that could go nowhere is kept, and `/smarttokensaver handoff note` shows it.
 - **Save mode when a limit runs low.** Past 80 % of the 5-hour or weekly limit, an orange band says so and when it
-  resets. **Save mode** (or `/smarttokensaver save`) keeps Smart effort at Medium or below until that limit resets.
+  resets. Where Smart is on and may go above Medium, **Save mode** (or `/smarttokensaver save`) keeps it at Medium or
+  below until that limit resets.
   The same switch sits in Settings → Effort. **Skip for now** brings the band back 5 points later, **Skip this week**
   (or **Skip until reset** for the 5-hour limit) not before the reset.
 - **Buttons only.** Settings → Customize → Show can swap the bar for a small row under the prompt: ☰ brings the bar
@@ -71,15 +73,22 @@ load; most often Claude Code is too old.
 - **Terminal: above or below the prompt.** Settings → Customize → Terminal → *Below prompt* takes the bar away at rest
   and puts a dim status line (effort, cache, context) under the prompt. Alerts and Settings still open above.
 - **Alerts that fit the window.** The "getting swamped" alert comes close to compaction in a small window and well
-  before it in a big one (227k at 300k, 507k at 1M).
+  before it in a big one (267k at 400k, 507k at 1M).
 
 ## What it measures, and what it doesn't
 
 The bar shows what Claude Code itself reports: tokens in the chat, the window it compacts at (the same figures as
 `/context`), the cache countdown and, once one runs low, your 5-hour or weekly limit. `/smarttokensaver stats` sums up the current chat.
 
-The 300k figures above come from replaying real chats against Claude Code's prices. Whether Smart effort saves money on
-top of that is not proven yet; the first measurements are too few and point both ways.
+Measured on one heavy user's own chats, at list prices (details in [Measurements](docs/measurements.md)):
+
+| What | Result | So the default is |
+| --- | --- | --- |
+| Smart (up to High) against staying on Medium, 19 November to 15 December 2026 | Smart cost **24.8 % more** (95 % range: 9.4 to 41.3 %) | Smart off; once on, Low to Medium |
+| 300k against 400k, real use | about the same cost (−0.7 %, range −3 to +3 %), twice as many compactions | 400k |
+| 400k against no limit (1M), replay | 23 % cheaper | 400k also on Haiku 5.5 and Fable 5.2 |
+
+Smart between Low and Medium has not been measured in real use yet. The same data suggests a saving of about 1 %.
 
 ## Privacy
 

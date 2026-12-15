@@ -43,6 +43,14 @@ Your Claude admins can allow these for this plugin.
 - *From your clone* and *Review* are maintainer tools. Review opens the new session by itself on macOS only.
 - A narrow window shortens the bar: words go before figures do.
 
+## The window through a plugin hook
+
+- **Claude Code 2.1.347 may not take it.** In print mode (`claude -p`, tested on one Mac with an empty profile) a window
+  set through a plugin's `settings.read` hook had no effect, also not from a test plugin that did nothing else. A
+  normal chat without an organization's policy was not tested again with this version. `autoCompactWindow` in
+  `~/.claude/settings.json` was taken. The bar and the Context size card show the window Claude Code really uses; where
+  it is not the one you picked, the card and the setup offer to write that file or the `/autocompact` line.
+
 ## What the plugin cannot make safe
 
 - **The settings file.** Claude Code gives plugins no atomic write and no lock. The plugin reads the file again right
@@ -51,8 +59,8 @@ Your Claude admins can allow these for this plugin.
   turn by time and by the chat's id. A message you send in the same second can be taken for it.
 - **A failed summary call.** Claude Code says only that the call failed, not why. The plugin tries the model's other
   name once, also where the reason was a rate limit.
-- **The replay figures.** The chat logs behind the 300k figures are private and not in this repository, so the
-  figures cannot be rerun from it.
+- **The measured figures.** The chat logs behind the window and Smart figures are private and not in this repository,
+  so the figures cannot be rerun from it. They are one person's work.
 
 ## Other
 

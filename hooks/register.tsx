@@ -159,9 +159,10 @@ let BRAND_HEAD = '#221c3a'
 let HOVER_BOX = '#2b2b2f'
 const EFFORT_LABELS: Record<Effort, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max' }
 
-// Auto is two switches. `isAuto` is effort (the name stays: it is what the store and state hold);
+// Auto is two switches. `isAuto` is effort (the name stays: it is what the store and state hold): null until the person
+// switches it, and then the smartEffort setting counts (off by default, see smartIsOn).
 // `isAutoModel` lets the judge suggest another model and starts off.
-const isAuto = atom({ plugin: 'smarttokensaver', key: 'isAuto' } as const, true)
+const isAuto = atom({ plugin: 'smarttokensaver', key: 'isAuto' } as const, null)
 const EMPTY_SPENT: Spent = { prompts: 0, requests: 0, input: 0, write: 0, writeCost: 0, read: 0, out: 0, byEffort: {}, judge: { haiku: 0, ms: 0, tokens: 0 }, moved: 0, redone: 0, helpers: { runs: {}, requests: 0, cost: 0 } }
 const SWITCHED_MS = 2500
 // The prompt cache lives this long after the last request read or wrote it. A response may say which lifetime its
@@ -267,7 +268,7 @@ const settingsCard = atom({ plugin: 'smarttokensaver', key: 'settingsCard' } as 
 /** The settings panel's parts: a card each on the overview, and what the part is for, said once it is open. Support
  *  (internal id 'lab') is last, folded, and never part of the setup. */
 const CARDS: readonly { id: SettingsCard; title: string; about: string }[] = [
-  { id: 'effort', title: 'Effort', about: 'How hard Claude thinks on each prompt. Smart picks it; you set the lean and the limits.' },
+  { id: 'effort', title: 'Effort', about: 'How hard Claude thinks. With Smart on, it picks per prompt, within your lean and limits.' },
   { id: 'model', title: 'Model', about: 'Which model answers simple prompts, and which one writes the summary when a chat compacts.' },
   { id: 'show', title: 'Customize', about: `What ${PRODUCT_NAME} shows, and how it looks.` },
   { id: 'handoff', title: 'Handoff & alerts', about: 'How a handoff is written, and which alerts show above the prompt.' },
@@ -278,7 +279,7 @@ const CARDS: readonly { id: SettingsCard; title: string; about: string }[] = [
 // The Model card: the two ways to run. Effort follows the judge in both.
 const MODEL_CHOICES = [
   { value: 'on', label: 'Cheaper when it can', tag: 'experimental', about: `${HAIKU} or ${SONNET} may answer. Rarely pays: it rereads the whole chat.` },
-  { value: 'off', label: "Always the chat's", tag: '', about: 'Every prompt keeps your model. Only the effort changes.' },
+  { value: 'off', label: "Always the chat's", tag: '', about: 'Every prompt keeps your model.' },
 ] as const
 // The Model card's second picker: who writes a compaction's summary.
 const COMPACT_CHOICES = [
@@ -651,6 +652,9 @@ export type JudgeConfig = {
   handoffAfter: HandoffAfter
   /** The effort slider, -2 (cheaper) to 2 (smarter): tips the judge's close calls that way. */
   bias: number
+  /** on: Smart picks the effort until the person switches it; off (default): every prompt runs at the app's effort.
+   *  Measured in November and December 2026, Smart up to High cost more than staying on Medium. */
+  smartEffort: 'on' | 'off'
   /** Auto never goes below this effort. */
   floor: Effort
   /** Auto never goes above this effort. */
@@ -698,8 +702,9 @@ export type Hideable = (typeof HIDEABLE)[number]
 // settings through a settings.read hook, which uninstalling takes away. Where the hook does not take (a policy plugin
 // above it skips it), Setup, the Context card and /smarttokensaver window write it into ~/.claude/settings.json (after
 // a backup); where the file is closed to plugins too, the Context card offers Claude Code's own /autocompact.
-/** The recommended window: replaying real transcripts, 300k cost 7-9 % less than 400k and much less than no cap. */
-export const DEFAULT_WINDOW = 300_000
+/** The recommended window, also Claude Code's own for Opus 5.5 and Sonnet 5.5 (Haiku 5.5 and Fable 5.2: 1M, read with
+ *  2.1.347). 300k was the default before: on real use it cost about as much as 400k and compacted twice as often. */
+export const DEFAULT_WINDOW = 400_000
 export const WINDOW_MIN = 100_000
 export const WINDOW_MAX = 1_000_000
 /** The picker's values; null is "Claude Code default" (no value added). */
@@ -1027,13 +1032,14 @@ async function cleanAbLogs($: EngineInterface) {
 
 // What the app passed to register, so settings kept in the store can be laid over it at session start.
 let pluginOptions: Record<string, unknown> = {}
-// The code's defaults are plugin.json's: Haiku judges, effort up to high, compaction by Auto, a handoff that waits.
+// The code's defaults are plugin.json's: Haiku judges, Smart off (up to Medium once on), compaction by Auto, a handoff that waits.
 let config: JudgeConfig = {
   handoffSkill: '',
   handoffAfter: 'confirm',
-  bias: 0,
+  bias: -1,
+  smartEffort: 'off',
   floor: 'low',
-  ceiling: 'high',
+  ceiling: 'medium',
   hide: ['reason'],
   swampAt: SWAMP_AUTO,
   layout: 'default',
@@ -1057,9 +1063,10 @@ export function readConfig(options: unknown): JudgeConfig {
   return {
     handoffSkill: str(o.handoffSkill).replace(/^\//, ''),
     handoffAfter: (['continue', 'copy'] as const).find(a => a === str(o.handoffAfter)) ?? 'confirm',
-    bias: Math.max(-2, Math.min(2, Math.round(Number(str(o.effortBias)) || 0))),
+    bias: str(o.effortBias) !== '' && Number.isFinite(Number(str(o.effortBias))) ? Math.max(-2, Math.min(2, Math.round(Number(str(o.effortBias))))) : -1,
+    smartEffort: str(o.smartEffort) === 'on' ? 'on' : 'off',
     floor: EFFORTS.includes(str(o.effortFloor) as Effort) ? (str(o.effortFloor) as Effort) : 'low',
-    ceiling: EFFORTS.includes(str(o.effortCeiling) as Effort) ? (str(o.effortCeiling) as Effort) : 'high',
+    ceiling: EFFORTS.includes(str(o.effortCeiling) as Effort) ? (str(o.effortCeiling) as Effort) : 'medium',
     swampAt: SWAMP_STEPS.includes(Number(str(o.swampAt)) as (typeof SWAMP_STEPS)[number]) ? Number(str(o.swampAt)) : SWAMP_AUTO,
     layout: str(o.layout) === 'minimal' ? 'minimal' : 'default',
     terminalPlace: str(o.terminalPlace) === 'bottom' ? 'bottom' : 'top',
@@ -1526,6 +1533,7 @@ async function toggleSave($: EngineInterface): Promise<string> {
   const heat = await read($, hot)
   const until = heat?.resetsAt ? new Date(heat.resetsAt).getTime() : (await $.clock.now()) + 5 * 3600_000
   await update($, saveUntil, () => (saving ? null : until))
+  if (!saving && !(await saveModeHelps($))) return 'save mode on, but it changes nothing now: Smart is off or never goes above medium'
   return saving ? 'save mode off' : 'save mode on, Smart stays at medium or below until the limit resets'
 }
 
@@ -3262,6 +3270,7 @@ async function openPluginSettings($: EngineInterface) {
 /** The settings rows the panel changes, by field: saved as the plugin's own setting and used at once. */
 const SETTING_FIELDS = {
   bias: 'effortBias',
+  smartEffort: 'smartEffort',
   floor: 'effortFloor',
   ceiling: 'effortCeiling',
   handoffAfter: 'handoffAfter',
@@ -3312,6 +3321,7 @@ async function saveSetting($: EngineInterface, field: keyof typeof SETTING_FIELD
   }
   const raw: Record<string, unknown> = {
     effortBias: String(config.bias),
+    smartEffort: config.smartEffort,
     effortFloor: config.floor,
     effortCeiling: config.ceiling,
     handoffAfter: config.handoffAfter,
@@ -3385,13 +3395,13 @@ export const LEAN_STOPS = [
 /** What each stop means, in full, for the setup's line under the question. */
 export const LEAN_HELP = [
   `Cheapest: lower than ${HAIKU} would pick. Saves the most; hard tasks get less thought.`,
-  `Cheaper: when ${HAIKU} is torn between two efforts, it takes the lower one.`,
-  `Balanced (recommended): ${HAIKU} picks per prompt, low for quick ones, high for hard ones.`,
-  `Smarter: when ${HAIKU} is torn between two efforts, it takes the higher one.`,
+  'Cheaper (recommended): close calls between two efforts go to the lower one.',
+  `Balanced: ${HAIKU} picks per prompt, within Min and Max.`,
+  'Smarter: close calls between two efforts go to the higher one.',
   `Smartest: higher than ${HAIKU} would pick. Costs the most.`,
 ] as const
-/** The setup's first line: what effort is, since the stops only make sense with it. */
-export const EFFORT_LINE = 'Effort is how long Claude thinks: low, medium, high, extra high or max. Smart sets it per prompt.'
+/** The setup's first line: what effort is, since the choice only makes sense with it. */
+export const EFFORT_LINE = 'Effort is how long Claude thinks: low, medium, high, extra high or max. You set it in the app; Medium suits most work.'
 
 /** The guide's steps in order: the lean, the compaction window (only where the model's window is bigger than the
  *  recommended one, see windowStepNeeded), the look, then done. Who writes a Full handoff is not asked: the built-in
@@ -3528,6 +3538,12 @@ async function flushSetup($: EngineInterface) {
     const value = draft[field]
     if (value !== undefined && value.trim() !== saved[field]) changes[field] = value.trim()
   }
+  // Smart on or off is the bar's switch: kept where the switch keeps it.
+  if (draft.smartEffort !== undefined) {
+    const on = draft.smartEffort === 'on'
+    await update($, isAuto, () => on)
+    await $.store.set('isAuto', on)
+  }
   await enqueueSettings($, changes)
   await drainSetupSave($)
 }
@@ -3618,6 +3634,8 @@ async function closeSetup($: EngineInterface) {
   await $.store.set('setupDone', true).catch(() => undefined)
   void applyMaintainerDefaults($).catch(() => undefined)
   await goSetup($, null)
+  // Smart goes on or off at Finish only: a look at what it says is no decision.
+  await update($, setupDraft, ({ smartEffort: _looked, ...rest }) => rest)
   await flushSetup($)
 }
 
@@ -3684,8 +3702,28 @@ async function pickEffort($: EngineInterface, level: Effort) {
   void proof($, `click ${level}: ${t3 - t0} ms (read ${t1 - t0}, state ${t2 - t1}, typed command ${t3 - t2})`)
 }
 
+/** Whether Smart picks the effort: what the person switched last, else the smartEffort setting. */
+async function smartIsOn($: EngineInterface): Promise<boolean> {
+  return (await read($, isAuto)) ?? config.smartEffort === 'on'
+}
+
+/** The highest effort Smart may really pick: Max, or Min where that is higher (see bounded). */
+function topEffort(floor: Effort, ceiling: Effort): Effort {
+  return bounded('max', floor, ceiling)
+}
+
+/** Save mode caps Smart (and the judged subagents, which run without it too) at Medium: it only does something while one
+ *  of them is on and may go above that. */
+const saveModeCaps = (smart: boolean, c: { floor: Effort; ceiling: Effort; helpers: JudgeConfig['helpers'] }) => {
+  const above = (top: Effort) => capped(top, true) !== top
+  return (smart && above(topEffort(c.floor, c.ceiling))) || (c.helpers === 'on' && above(c.ceiling))
+}
+async function saveModeHelps($: EngineInterface): Promise<boolean> {
+  return saveModeCaps(await smartIsOn($), config)
+}
+
 async function toggleAutoEffort($: EngineInterface) {
-  const turnOn = !(await read($, isAuto))
+  const turnOn = !(await smartIsOn($))
   await update($, isAuto, () => turnOn)
   await $.store.set('isAuto', turnOn)
 }
@@ -3814,7 +3852,7 @@ function kTokens(n: number): string {
 
 async function snap($: EngineInterface) {
   const [auto, autoModel, current, judging, wanted, shownByApp, modelNow, switchedNow, pausedNow, cacheNow, compacting] = await Promise.all([
-    read($, isAuto),
+    smartIsOn($),
     read($, isAutoModel),
     read($, pick),
     read($, isJudging),
@@ -4578,12 +4616,19 @@ async function afterLoad($: EngineInterface) {
   void checkOwnUpdate($).catch(() => undefined)
   await checkUpdate($)
 }
-/** Settings the app had no /config row for (see saveSetting), laid over the ones it passed in. Once per load. */
+/** Settings the app had no /config row for (see saveSetting), laid over the ones it passed in. Once per load;
+ *  whoever asks while they are being read waits for the same read (the first prompt right after a reload, say). */
 let keptApplied = false
-async function applyKeptSettings($: EngineInterface, kept?: unknown) {
-  if (keptApplied) return
-  keptApplied = true
-  const k = kept === undefined ? await $.store.get('savedSettings').catch(() => null) : kept
+let keptLoading: Promise<void> | null = null
+/** Counts the loads: one that a newer load overtook (the session start while a settings read waits) changes nothing. */
+let keptRun = 0
+function applyKeptSettings($: EngineInterface): Promise<void> {
+  return (keptLoading ??= layKeptSettings($).finally(() => { keptApplied = true }))
+}
+async function layKeptSettings($: EngineInterface) {
+  const mine = ++keptRun
+  const k = await $.store.get('savedSettings').catch(() => null)
+  if (mine !== keptRun) return
   keptSeen = JSON.stringify(k ?? {})
   if (k && typeof k === 'object' && Object.keys(k).length) {
     config = readConfig({ ...pluginOptions, ...(k as Record<string, unknown>) })
@@ -5915,6 +5960,8 @@ export const register: Register = (on, options) => {
   config = readConfig(options)
   applyTheme()
   pluginOptions = options
+  keptApplied = false
+  keptLoading = null
   // The compaction window: added to the merged settings Claude Code runs under, never over a managed value, and only for
   // the merge itself (a read of one source answers as loaded).
   on('settings.read', async ($, e, next) => {
@@ -5922,6 +5969,8 @@ export const register: Register = (on, options) => {
     if (e.source !== undefined) return merged
     // A failure here must never break the settings Claude Code runs under: the merge stands as it was.
     // This chat's own window (More room) wins over the default, for this session only.
+    // After a reload nothing has read the saved settings yet: without them this would answer with the default window.
+    await applyKeptSettings($).catch(() => undefined)
     const own = await chatWindowFor($).catch(() => null)
     return withWindowSafe(merged as Record<string, unknown>, e.layers as readonly { source: string; settings: Record<string, unknown> }[], effectiveWindow(config.compactWindow, own)) as typeof merged
   })
@@ -5994,9 +6043,12 @@ export const register: Register = (on, options) => {
     chatWindowChecked = false
     // Everything the first draw needs, asked for at once: one after the other they held the start (and with it the
     // band) for a second or more. What the draw does not need runs after, unawaited.
-    const [sid, kept, storedAuto, storedAutoModel, storedPick, setupDone] = await Promise.all([
+    // Read afresh for this start: the saved settings as they are now, over the ones the app passed in (see saveSetting).
+    keptApplied = false
+    keptLoading = null
+    const [sid, , storedAuto, storedAutoModel, storedPick, setupDone] = await Promise.all([
       $.session.id().catch(() => '?'),
-      $.store.get('savedSettings').catch(() => null),
+      applyKeptSettings($),
       $.store.get('isAuto').catch(() => null),
       $.store.get('isAutoModel').catch(() => null),
       $.store.get('pick').catch(() => null) as Promise<Pick | null>,
@@ -6004,9 +6056,6 @@ export const register: Register = (on, options) => {
     ])
     // Which chat this load serves, and when it started: each chat has its own render log.
     loadedSession = String(sid).slice(0, 8)
-    // Settings the app had no /config row for (see saveSetting), over the ones it passed in.
-    keptApplied = false
-    await applyKeptSettings($, kept ?? null)
     await loadHookFlags($)
     await Promise.all([
       typeof storedAuto === 'boolean' ? update($, isAuto, () => storedAuto) : null,
@@ -6078,7 +6127,7 @@ export const register: Register = (on, options) => {
     if (!e.agentId && heldPick) {
       const held = heldPick
       heldPick = null
-      if (await read($, isAuto)) await choose($, held)
+      if (await smartIsOn($)) await choose($, held)
     }
     // A landed handoff card stays under the first reply after it, and goes with the next.
     if (!e.agentId) {
@@ -6230,7 +6279,7 @@ export const register: Register = (on, options) => {
     }
     if (arg === 'auto') {
       await toggleAutoEffort($)
-      return { text: (await read($, isAuto)) ? 'Smart: the effort is picked for every prompt.' : 'Default: the effort is the one you set in the app.' }
+      return { text: (await smartIsOn($)) ? 'Smart: the effort is picked for every prompt.' : 'Default: the effort is the one you set in the app.' }
     }
     // A test aid: marks the cache cold now, so the Compact button can be tried without waiting out the hour.
     if (arg === 'hot') {
@@ -6353,7 +6402,8 @@ Saved to ${out}.md and .json` }
     const byPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge' || e.origin.kind === 'sdk'
     // The handoff check runs for every message the person types, whatever the effort judge is doing (or whether Auto is on).
     if (byPerson && !e.text.trim().startsWith('/') && !isFollowUp(e.text)) void checkHandoff($, e.text).catch(() => undefined)
-    const wantsEffort = await read($, isAuto)
+    await applyKeptSettings($).catch(() => undefined)
+    const wantsEffort = await smartIsOn($)
     const wantsModel = await read($, isAutoModel)
     // A typed slash command is judged only when it is a skill or a custom command (what the person added); the app's own
     // (/compact, /clear, /model) and Smart Token Saver's never are. The judge is told what the command is, since its name alone says little.
@@ -6476,6 +6526,7 @@ Saved to ${out}.md and .json` }
             model: inUse,
             by: verdict.by,
             judged: verdict.effort,
+            sure: verdict.sure,
             auto: autoEffort,
             app: appLevel,
             applied: effort,
@@ -6572,19 +6623,24 @@ Saved to ${out}.md and .json` }
       if (isFirst || isByPerson) await update($, appEffort, () => seen)
       // A new chat with Auto off starts from the pick kept from the last chat; the effort the app is on now is the
       // person's (they may have set it before this first prompt), so it wins. A pick made in this chat stays.
-      const takesApp = isFirst && pickCarried && !(await read($, isAuto)) && (await read($, pick))?.effort !== seen
+      const takesApp = isFirst && pickCarried && !(await smartIsOn($)) && (await read($, pick))?.effort !== seen
       if (isByPerson || takesApp) {
-        await update($, isAuto, () => false)
-        await $.store.set('isAuto', false)
+        const smartWas = await smartIsOn($)
+        // Only a switch that was on is switched: off already, the smartEffort setting keeps its say.
+        if (smartWas) {
+          await update($, isAuto, () => false)
+          await $.store.set('isAuto', false)
+        }
         await choose($, { model: await sessionModel($), effort: seen, why: 'your pick in the app', by: 'manual' })
         void proof($, `request ${e.index}: you set effort ${seen} yourself, Auto off`)
         // The app has no event for its effort picker: this is the first request after the pick, so say it plainly.
-        $.ui.toast(`${PRODUCT_NAME}: Default effort. You picked ${EFFORT_LABELS[seen as Effort] ?? seen}; turn Smart on to hand it back.`)
+        // With Smart off already there is nothing to say: the app's effort counts anyway.
+        if (smartWas) $.ui.toast(`${PRODUCT_NAME}: Default effort. You picked ${EFFORT_LABELS[seen as Effort] ?? seen}; turn Smart on to hand it back.`)
         return yield* send(e)
       }
     }
     // The judge put this prompt on a cheaper model: each of its requests goes there, at the picked effort.
-    if (e.agentId === undefined && routed && (await read($, isAuto))) {
+    if (e.agentId === undefined && routed && (await smartIsOn($))) {
       const to = MODELS.find(m => m.key === routed)!.id
       const picked = await read($, pick)
       const effort = picked?.effort ?? e.effort
@@ -6610,7 +6666,7 @@ Saved to ${out}.md and .json` }
     if (!p || !cacheSafe(e.model)) return yield* send(e)
     // Auto off: the app's own effort goes out. A pick the judge made while Auto was on is not the person's choice, and
     // with the app already on the effort they want, the mod would never see a change to give way to.
-    if (p.by !== 'manual' && !(await read($, isAuto))) return yield* send(e)
+    if (p.by !== 'manual' && !(await smartIsOn($))) return yield* send(e)
     // A subagent of a turn Auto picked for (Helpers off, or no verdict for it) runs at that turn's effort, no extra
     // judge call, but never below medium: a helper's answer goes back unchecked (see helperFloor). A subagent whose
     // definition sets its own effort cannot be told apart from one that inherits it, so it follows the turn too.
@@ -7064,6 +7120,7 @@ Saved to ${out}.md and .json` }
       const headGuide = headCols >= HEAD_LEFT + (card === null ? 3 + headPartLen : 0) + 2 + HEAD_RIGHT
       const headPart = card === null || headCols >= HEAD_LEFT + 3 + headPartLen + 2 + HEAD_RIGHT
       const headName = headCols >= HEAD_LEFT + 3 + HEAD_NAME + headPartLen + 2 + HEAD_RIGHT
+      const smartNow = await smartIsOn($)
       const openCard = (to: SettingsCard | null) => async () => {
         await update($, settingsCard, () => to)
         $.ui.invalidate('ui.render')
@@ -7117,7 +7174,7 @@ Saved to ${out}.md and .json` }
       const contextSummary = currentSize === null ? `New: ${newSize}`
         : sameSize ? `New & current: ${newSize}` : `New: ${newSize} / Current: ${windowLabel(currentSize)}`
       const summaries: Record<SettingsCard, string> = {
-        effort: `${BIAS_WORDS[shown.bias + 2]} · ${shown.floor} to ${shown.ceiling}`,
+        effort: smartNow ? `Smart · ${BIAS_WORDS[shown.bias + 2]}, ${shown.floor} to ${shown.ceiling}` : 'Default · Smart is off',
         model: shown.modelAuto === 'on' ? 'Cheaper when it can' : "The chat's model",
         context: contextSummary,
         about: `${PRODUCT_NAME} ${ownVersion || OWN_VERSION}`,
@@ -7469,7 +7526,8 @@ Saved to ${out}.md and .json` }
                 ) : (
                   <Button key="settings-save-switch" plain label={savingNow ? '◉ On' : '○ Off'} onPress={async () => { $.ui.toast(`${PRODUCT_NAME}: ${await toggleSave($)}`) }} />
                 ),
-              ], savingNow ? `Smart stays at medium or below until ${saveUntilLabel}.` : 'Smart stays at medium or below until a usage limit resets.'),
+              ], !smartNow && shown.helpers !== 'on' ? 'Only with Smart on.' : !saveModeCaps(smartNow, shown) ? `Nothing to cap: Max is ${shown.ceiling} already.`
+                : savingNow ? `Smart stays at medium or below until ${saveUntilLabel}.` : 'Smart stays at medium or below until a usage limit resets.'),
             ]),
 ] : card === 'context' ? (bare ? [] : [
             // The card has to fit the slot without scrolling: one note line at its top (in place of the part's "what it
@@ -7596,7 +7654,7 @@ Saved to ${out}.md and .json` }
               <Text key="model-tag-on" color={YELLOW}>⚠ experimental</Text>,
             ]),
             // What the choice does: one small line under the choices (beside them it wrapped into a column of four lines).
-            gridSub('model-route-about', MODEL_CHOICES.find(c => c.value === shown.modelAuto)?.about ?? ''),
+            gridSub('model-route-about', shown.modelAuto === 'on' && !smartNow ? 'Only with Smart on, and Smart is off: every prompt keeps your model.' : MODEL_CHOICES.find(c => c.value === shown.modelAuto)?.about ?? ''),
             gridGap('model-gap'),
             gridRow('model-compact', 'Summaries', [
               pick({ key: 'settings-compact-with', value: shown.compactWith, options: COMPACT_CHOICES.map(c => ({ value: c.value, label: c.label })), onSelect: set('compactWith') }),
@@ -7847,24 +7905,21 @@ Saved to ${out}.md and .json` }
         goButton,
         closeButton,
       ]
-      // The terminal says all of it on one line. The desktop bar has two rows on the right: the controls, with a few
-      // dim words before the switch that say what the picked kind is, and under them, from those words to the bar's
-      // end, a line that says what the way picked in the dropdown does (the three names alone did not say it).
+      // The terminal says all of it on one line. The desktop bar has the name and the controls in one row, and under it,
+      // over the bar's whole width, a line that says what the two picks do. Words beside the switch made the row too
+      // wide for the app's widest bar with the longest choice (Keep chat & copy): the controls dropped to a row of
+      // their own and left a hole on the left.
       const line = `${what.by}. ${what.then}`
-      const kindLine = choice.kind === 'full' ? (config.handoffSkill ? `Runs /${config.handoffSkill}.` : 'Takes a turn.') : 'In seconds.'
+      const kindLine = choice.kind === 'full' ? (config.handoffSkill ? `runs /${config.handoffSkill}.` : 'takes a turn, checks git and saves HANDOFF.md.') : 'written in seconds.'
       if (e.surface === 'terminal') return terminalPanel($, e, 'handoff-bar', '⇥ Handoff', line, controls)
-      // In a narrow pane the words before the switch go: the controls and the line under them matter more.
-      const kindFits = typeof e.props.bodyColumns !== 'number' || e.props.bodyColumns >= 64
       return (
-        // The name and the other way on the left, in the row of the controls; the controls and their line on the right.
-        // In a narrow pane the right group wraps to rows of its own.
+        // The name and the other way on the left, the controls on the right, their line under both. In a narrow pane the
+        // controls wrap to a row of their own.
         <Box key="handoff-bar" position="relative" flexDirection="column" paddingX={1} overflow="hidden"
           {...panelFrame(BRAND_BG)}>
           {/* The entrance as the bar opens, only then: a choice redraws the bar. */}
           {introLayer({ Box, Svg }, 'handoff', await introShows($, 'handoff'))}
           {/* The row is relative with an empty absolute child, so its buttons are drawn over the art and take clicks. */}
-          {/* The name with the other way, and Go with ✕, sit in the middle of the bar's two rows;
-              the switch and the dropdown keep the upper row, their line the lower one. */}
           <Box key="handoff-row" position="relative" flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1}>
             <Box position="absolute" top={0} left={0} />
             <Box key="handoff-words" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
@@ -7875,21 +7930,13 @@ Saved to ${out}.md and .json` }
               </Box>
             </Box>
             <Box key="handoff-actions" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" justifyContent="flex-end" alignItems="center" gap={1}>
-              <Box key="handoff-side" flexDirection="column" flexShrink={0}>
-                <Box key="handoff-controls" flexDirection="row" alignItems="center" gap={1}>
-                  {kindFits ? <Box key="handoff-what-box" flexShrink={0}><Text key="handoff-what" dimColor italic size="caption">{kindLine}</Text></Box> : null}
-                  {controls.slice(0, -2)}
-                </Box>
-                {/* No width of its own, so it takes the controls' and wraps inside it: it starts under the first of them
-                    and never widens the bar. */}
-                <Box key="handoff-explain-row" flexDirection="row" marginTop={0.3}>
-                  <Box key="handoff-explain-box" width={0} flexGrow={1} flexShrink={1} minWidth={0}>
-                    <Text key="handoff-explain" dimColor size="caption" wrap="wrap">{handoffAfterNote(choice.after)}</Text>
-                  </Box>
-                </Box>
-              </Box>
-              {goButton}
-              {closeButton}
+              {controls}
+            </Box>
+          </Box>
+          <Box key="handoff-explain-row" position="relative" flexDirection="row" marginTop={0.3}>
+            <Box position="absolute" top={0} left={0} />
+            <Box key="handoff-explain-box" flexShrink={1} minWidth={0}>
+              <Text key="handoff-explain" dimColor size="caption" wrap="wrap">{`${choice.kind === 'full' ? 'Full' : 'Quick'}: ${kindLine} ${handoffAfterNote(choice.after)}`}</Text>
             </Box>
           </Box>
           {/* A pinned panel's dropdown opens here, under its field. */}
@@ -8052,14 +8099,14 @@ Saved to ${out}.md and .json` }
         const asks = setupSteps(withWindow, withOther).filter(s => s !== 'intro' && s !== 'done')
         const what: Partial<Record<SetupStep, string>> = {
           other: 'another copy of the plugin',
-          lean: 'how Smart picks the effort',
+          lean: 'who picks the effort',
           window: 'when a chat is compacted',
           look: 'light or dark panels',
         }
         const words = asks.map(a => what[a]).filter(Boolean) as string[]
         const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0]
         return band(`Welcome to ${PRODUCT_NAME}`, [
-          'Smart picks how long Claude thinks per prompt, and long chats are compacted before they get expensive.',
+          'It shows when a chat gets expensive, compacts it in time and hands off in one click. Smart can pick the effort per prompt.',
           `${asks.length} short questions: ${list}. Saved at Finish; ⚙ in the bar changes it later.`,
         ], [], nav(nextButton))
       }
@@ -8078,49 +8125,25 @@ Saved to ${out}.md and .json` }
         ])
       }
       if (step === 'lean') {
-        // Five stops, the marker on the one picked. The track is lit from the middle out to the marker, so it shows which
-        // way it leans; the line above says what the stop does.
-        const lean = shown.bias
-        const track: unknown[] = []
-        // On the desktop each stop is a column, its name under it in small italics, as on Settings → Effort.
-        const termTrack = e.surface === 'terminal'
-        for (const n of [-2, -1, 0, 1, 2]) {
-          if (n > -2) {
-            const lit = lean > 0 ? n > 0 && n <= lean : lean < 0 ? n <= 0 && n > lean : false
-            const dash = lit ? <Text color={ACCENT}>──</Text> : <Text dimColor>──</Text>
-            track.push(termTrack ? <Box key={`t${n}`}>{dash}</Box> : (
-              <Box key={`t${n}`} flexDirection="column" alignItems="center">{dash}<Text size="caption"> </Text></Box>
-            ))
-          }
-          const stop = <Button key={`setup-bias${n + 2}`} plain label={n === lean ? '◉' : '○'} onPress={() => pick('bias', String(n))} />
-          track.push(termTrack ? stop : (
-            <Box key={`setup-stop${n + 2}`} flexDirection="column" alignItems="center" width={10}>
-              {stop}
-              <Text size="caption" italic dimColor={n !== lean} color={n === lean ? ACCENT : undefined}>{LEAN_STOPS[n + 2]?.[0]}</Text>
-            </Box>
-          ))
-        }
-        const side = (label: string, lit: boolean) =>
-          lit ? <Text key={label} color={ACCENT}>{label}</Text> : <Text key={label} dimColor>{label}</Text>
-        return band('How should Smart pick the effort?', [LEAN_HELP[lean + 2], EFFORT_LINE], termTrack ? [
-          side('Cheaper', lean < 0),
-          <Box key="track" flexDirection="row" alignItems="center">
-            {track}
-          </Box>,
-          side('Smarter', lean > 0),
-        ] : [
-          // Each circle with its name under it, Cheapest to Smartest, Balanced in the middle.
-          <Box key="track" flexDirection="row" alignItems="flex-start">{track}</Box>,
-        ], nav(nextButton), 'brand', true)
+        // Default or Smart. The lean and the limits are in Settings → Effort: they only matter with Smart on.
+        const smart = draft.smartEffort !== undefined ? draft.smartEffort === 'on' : await smartIsOn($)
+        const top = topEffort(config.floor, config.ceiling)
+        const range = config.floor === top ? `always ${EFFORT_LABELS[top]}, as Min and Max are set` : `${EFFORT_LABELS[config.floor]} to ${EFFORT_LABELS[top]}`
+        return band('Who picks the effort?', [
+          smart ? `Smart: ${HAIKU} reads each prompt first and picks ${range}. ${config.floor === top ? 'Asking changes nothing that way' : ['low', 'medium'].includes(top) ? 'Likely saves a little' : 'Up to High it cost more than Medium'}; takes a second or two per prompt.`
+            : 'Default (recommended): every prompt runs at the effort set in the app. Medium there was cheaper than Smart when measured.',
+          EFFORT_LINE,
+        ], (['off', 'on'] as const).map(value => (
+          <Button key={`setup-smart-${value}`} plain label={`${(value === 'on') === smart ? '◉' : '○'} ${value === 'on' ? 'Smart' : 'Default'}`} onPress={() => pick('smartEffort', value)} />
+        )), nav(nextButton), 'brand', true, undefined, 1)
       }
       if (step === 'window') {
         // Only shown where the model holds more than the recommended window. Saved at the end, like every step. Own…
         // takes any size from 100k to the model's window, typed.
         const modelWindow = windowState?.modelWindow ?? lastContext?.window ?? 0
-        const full = modelWindow > 0 ? windowLabel(modelWindow) : "the model's full window"
-        // The sizes, plus the one this chat runs on, in its place by size (300k, 400k, then Claude Code's default).
+        // The sizes, plus the one this chat runs on, in its place by size (300k, 400k, then Claude Code's own).
         const chatSize = chatWindowChoice()
-        const base: (number | null)[] = [DEFAULT_WINDOW, 400_000, null]
+        const base: (number | null)[] = [300_000, DEFAULT_WINDOW, null]
         const choices: (number | null)[] = chatSize === undefined || base.includes(chatSize) ? base
           : [...[...base.filter((w): w is number => w !== null), chatSize as number].sort((x, y) => x - y), null]
         const picked = shown.compactWindow
@@ -8130,10 +8153,10 @@ Saved to ${out}.md and .json` }
         const viaCommand = windowViaCommand() || settingsHookBlocked
         const explain = own || setupOwnOpen
           ? `Individual: type a size (100k to ${modelWindow > 0 ? windowLabel(Math.min(modelWindow, WINDOW_MAX)) : '1M'}, e.g. 250k) and press Enter.${own ? ` Picked: ${windowLabel(picked)}.` : ''}`
-          : picked === DEFAULT_WINDOW && narrow ? '300k (recommended): compacts at about 267k tokens. Long sessions use about half the tokens of 1M.'
-          : picked === DEFAULT_WINDOW ? `300k (recommended): the chat compacts at about 267k tokens. Every message rereads the whole chat, so this saves the most: long sessions use about half the tokens of Claude Code's default (1M), about 30 % less across all chats.`
-          : picked === 400_000 ? '400k: compacts later. Fewer compactions, but each message rereads more and costs a bit more.'
-          : picked === null ? `Claude Code default: no size set, compacts near the full window (${full}). Fewest compactions, priciest messages.`
+          : picked === DEFAULT_WINDOW && narrow ? '400k (recommended): compacts at about 367k tokens. Long sessions cost much less than at 1M.'
+          : picked === DEFAULT_WINDOW ? '400k (recommended): the chat compacts at about 367k tokens. Every message rereads the whole chat, so long sessions cost much less than at 1M. Claude Code uses 400k itself on Opus 5.5 and Sonnet 5.5.'
+          : picked === 300_000 ? '300k: compacts about twice as often as 400k. On real use it cost about the same.'
+          : picked === null ? 'Claude Code default: no size set. Claude Code picks one per model: 400k on Opus 5.5 and Sonnet 5.5, 1M on Haiku 5.5 and Fable 5.2.'
           : `${windowLabel(picked)}: the size this chat runs on now.`
         // Where the plugin cannot set it, a size new chats do not get yet is applied here (Apply) before Next: the
         // settings file for new chats, or, where Claude Code keeps that file from plugins, the step that is the person's.
@@ -8194,8 +8217,8 @@ Saved to ${out}.md and .json` }
           : nextButton
         const sizeLabel = (w: number | null) => {
           // Narrow: the short names, but the size this chat runs on keeps its mark: "pick the one in use" needs it.
-          const tags = narrow ? [...(w === null && modelWindow > 0 ? [windowLabel(modelWindow)] : []), ...(chatSize !== undefined && w === chatSize ? ['this chat'] : [])]
-            : [...(w === null && modelWindow > 0 ? [windowLabel(modelWindow)] : []), ...(w === DEFAULT_WINDOW ? ['recommended'] : []), ...(chatSize !== undefined && w === chatSize ? ['this chat'] : [])]
+          const tags = narrow ? [...(chatSize !== undefined && w === chatSize ? ['this chat'] : [])]
+            : [...(w === DEFAULT_WINDOW ? ['recommended'] : []), ...(chatSize !== undefined && w === chatSize ? ['this chat'] : [])]
           const name = w === null ? (narrow ? 'Default' : 'Claude Code default') : windowLabel(w)
           return tags.length ? `${name} (${tags.join(', ')})` : name
         }
@@ -8297,7 +8320,7 @@ Saved to ${out}.md and .json` }
       const lookWord = { auto: "follow the app's colours", dark: 'always dark', light: 'always light' }[config.appearance]
       const w = config.compactWindow
       const items: string[] = [
-        (await read($, isAuto)) ? `Effort: Smart picks it per prompt, leaning ${effortWord}.` : 'Effort: Default, Smart is off.',
+        (await smartIsOn($)) ? `Effort: Smart picks it per prompt, leaning ${effortWord}.` : "Effort: Default, the one set in the app.",
       ]
       if (withWindow) {
         const viaCmd = windowViaCommand() || settingsHookBlocked || settingsFileRefused
@@ -8375,12 +8398,14 @@ Saved to ${out}.md and .json` }
     const heat = await read($, hot)
     if (heat && !config.hide.includes('hot') && hotVisible(heat, await hotClosedNow($))) {
       const saving = (await read($, saveUntil)) !== null
+      // Save mode caps Smart at Medium: offered only where that changes something (Smart on, Max above Medium).
+      const saveOffered = saving || (await saveModeHelps($))
       const window = heat.kind === 'five_hour' ? '5h' : 'weekly'
       const resets = resetLabel(heat.resetsAt, await $.clock.now())
       // Skip for now comes back 5 points later; the other skip waits for the reset of the limit shown.
       const skipLabel = heat.kind === 'five_hour' ? 'Skip until reset' : 'Skip this week'
       // The second line names Settings → Effort only where it fits beside the guide link and the buttons.
-      const hotRoomy = typeof e.props.bodyColumns !== 'number' || e.props.bodyColumns >= 130
+      const hotRoomy = saveOffered && (typeof e.props.bodyColumns !== 'number' || e.props.bodyColumns >= 130)
       const openEffortSettings = async () => {
         await update($, settingsCard, () => 'effort')
         await openPluginSettings($)
@@ -8390,11 +8415,11 @@ Saved to ${out}.md and .json` }
           key: 'hot', kind: 'hot', color: EMBER, bg: EMBER_BG, edge: EMBER_EDGE, title: 'Running low',
           detail: `${Math.round(heat.percent)}% of your ${window} limit used${resets ? ` · resets ${resets}` : ''}`,
           buttons: [
-            <Button key="hot-save" variant="primary" hotkey="s" label={saving ? 'Save mode on' : 'Save mode'}
-              onPress={async () => { $.ui.toast(`${PRODUCT_NAME}: ${await toggleSave($)}`) }} />,
+            ...(saveOffered ? [<Button key="hot-save" variant="primary" hotkey="s" label={saving ? 'Save mode on' : 'Save mode'}
+              onPress={async () => { $.ui.toast(`${PRODUCT_NAME}: ${await toggleSave($)}`) }} />] : []),
             <Button key="hot-later" plain label="Skip for now" onPress={() => closeHot($, heat)} />,
             <Button key="hot-skip" plain dimColor label={skipLabel} onPress={() => closeHot($, heat, true)} />,
-            guideLink('hot-guide', 'What is it?', `${GUIDE_URL}#save-mode`),
+            ...(saveOffered ? [guideLink('hot-guide', 'What is it?', `${GUIDE_URL}#save-mode`)] : []),
           ],
         })
       return (
@@ -8415,8 +8440,8 @@ Saved to ${out}.md and .json` }
             </Box>
             <Box flexDirection="row" gap={1} alignItems="center">
               {resets ? <Box key="hot-resets" flexShrink={0}><Text dimColor wrap="truncate">{`Resets ${resets}`}</Text></Box> : null}
-              {resets ? <Box key="hot-dot1" flexShrink={0}><Text dimColor>·</Text></Box> : null}
-              <Box key="hot-guide-box" flexShrink={0}>{guideLink('hot-guide', 'What is Save mode?', `${GUIDE_URL}#save-mode`)}</Box>
+              {resets && saveOffered ? <Box key="hot-dot1" flexShrink={0}><Text dimColor>·</Text></Box> : null}
+              {saveOffered ? <Box key="hot-guide-box" flexShrink={0}>{guideLink('hot-guide', 'What is Save mode?', `${GUIDE_URL}#save-mode`)}</Box> : null}
               {/* Where the switch also is, only where the band has room for it: it cut the guide link short. */}
               {hotRoomy ? <Box key="hot-dot2" flexShrink={0}><Text dimColor>·</Text></Box> : null}
               {hotRoomy ? <Box key="hot-settings-box" flexShrink={0}><Button key="hot-settings" plain dimColor label="Settings → Effort" onPress={openEffortSettings} /></Box> : null}
@@ -8426,14 +8451,14 @@ Saved to ${out}.md and .json` }
               measured at about 39 cells, so 42 (54 cut the words in half on a normal window). */}
           <Box flexGrow={1} minWidth={42} />
           <Box key="hot-actions" position="absolute" top={0} right={1} bottom={0} flexDirection="row" gap={1} alignItems="center">
-            <Button
+            {saveOffered ? <Button
               key="hot-save"
               variant="primary"
               label={saving ? 'Save mode on' : 'Save mode'}
               onPress={async () => {
                 $.ui.toast(`${PRODUCT_NAME}: ${await toggleSave($)}`)
               }}
-            />
+            /> : null}
             <Button key="hot-later" plain label="Skip for now" onPress={() => closeHot($, heat)} />
             <Button key="hot-skip" plain dimColor label={skipLabel} onPress={() => closeHot($, heat, true)} />
           </Box>
