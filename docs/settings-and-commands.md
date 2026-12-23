@@ -25,7 +25,7 @@ Overview line: whether the chat keeps its model.
 
 | Row | What it does | Option |
 | --- | --- | --- |
-| Simple prompts | *Always the chat's* (default): every message keeps your model, only the effort changes. *Cheaper when it can* works only with Smart on and lets Haiku 5.5 or Sonnet 5.5 answer simple messages. Experimental: the prompt cache belongs to one model, so the other model reads the whole chat again at full price, which often costs more than the cheaper model saves. It only pays on short chats or after a long pause, and the answer can differ in style. Kept to measure it, not as a recommendation. | `modelAuto` |
+| Simple prompts | *Always the chat's* (default): every message keeps your model, only the effort changes. *Cheaper when it can* works only with Smart on and lets Haiku 5.5 or Sonnet answer simple messages (Sonnet 5.6 in a chat on Opus 5.6, else Sonnet 5.5; in a Fable chat also Opus 5.5). Experimental: the prompt cache belongs to one model, so the other model reads the whole chat again at full price, which often costs more than the cheaper model saves. It only pays on short chats or after a long pause, and the answer can differ in style. Kept to measure it, not as a recommendation. | `modelAuto` |
 | Summaries | Who writes the summary when a chat compacts. *Auto*: Haiku 5.5 on a cold cache, the chat's model on a warm one. *Chat's model*: always the chat's model. Where your organization keeps plugins out of compaction, a note says the chat's model writes every summary. | `compactWith` |
 
 ## Customize

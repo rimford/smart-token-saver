@@ -41,15 +41,15 @@ load; most often Claude Code is too old.
 
 ## What it does
 
-- **A 400k compaction window.** Every message rereads the whole chat, so a chat's size is what costs most. Opus 5.5 and
-  Sonnet 5.5 get 400k from Claude Code itself by now; Haiku 5.5 and Fable 5.2 still run to 1M. Smart Token Saver asks
-  for 400k on all of them, so a chat compacts at about 367k. Where Claude Code does not take that from a plugin, the setup
+- **A 400k compaction window.** Every message rereads the whole chat, so a chat's size is what costs most. Claude Code
+  has made 400k its own default on its current 1M models too, except in a few cases, such as a scheduled desktop task (1M).
+  Smart Token Saver asks for 400k everywhere, so a chat compacts at about 367k. Where Claude Code does not take that from a plugin, the setup
   offers to write it into your settings file. Replayed on seven weeks of real use, 400k cost 23 % less than
   no limit (1M). Change it in Settings → Context size or with `/smarttokensaver window 300k`.
 - **Smart effort, off by default.** Switched on, Haiku 5.5 reads each message first and picks the effort, Low or Medium
   unless you raise the limit. The **Smart / Default** switch in the bar turns it on and off (Default keeps the effort set
   in the app), and picking an effort yourself also switches to Default. It is off because staying on Medium was cheaper
-  when measured (see below). It runs on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2, where an effort change keeps the
+  when measured (see below). It runs on Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2, where an effort change keeps the
   prompt cache (measured, see `tools/effort-cache-probe`), and pauses on older models.
 - **Where plugins may not set the window.** Some organisations run a policy plugin that skips this plugin's hooks or
   keeps `~/.claude/settings.json` closed to plugins. The plugin notices that, says so at the top of the Context size
@@ -86,9 +86,9 @@ Measured on one heavy user's own chats, at list prices (details in [Measurements
 | --- | --- | --- |
 | Smart (up to High) against staying on Medium, 19 November to 15 December 2026 | Smart cost **24.8 % more** (95 % range: 9.4 to 41.3 %) | Smart off; once on, Low to Medium |
 | 300k against 400k, real use | about the same cost (−0.7 %, range −3 to +3 %), twice as many compactions | 400k |
-| 400k against no limit (1M), replay | 23 % cheaper | 400k also on Haiku 5.5 and Fable 5.2 |
+| 400k against no limit (1M), replay | 23 % cheaper | 400k |
 
-Smart between Low and Medium has not been measured in real use yet. The same data suggests a saving of about 1 %.
+All of this was measured before Opus 5.6 and Sonnet 5.6 came out. Smart between Low and Medium has not been measured in real use yet. The same data suggests a saving of about 1 %.
 
 ## Privacy
 

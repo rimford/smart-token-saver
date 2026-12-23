@@ -3,7 +3,7 @@
 ## Why it exists
 
 Every message you send in Claude Code sends the whole chat again. While the prompt cache is warm, that costs little:
-Opus 5.5 reads the history at 5 % of the normal price. After a pause the cache goes cold (one hour on a subscription,
+Opus 5.6 reads the history at 5 % of the normal price. After a pause the cache goes cold (one hour on a subscription,
 five minutes on API credits), and the next message pays full price for everything.
 
 So long chats and pauses are where the money goes. Smart Token Saver helps in three ways:
@@ -49,16 +49,16 @@ Where the plugin cannot set the window itself, the window step has extra buttons
 ## The bar
 
 ```
-Medium · Opus 5.5    ◔ 123k / 400k (31%)    cache 47:12    Reduce context    Smart | Default    ⚙
+Medium · Opus 5.6    ◔ 123k / 400k (31%)    cache 47:12    Reduce context    Smart | Default    ⚙
 ```
 
 | Part | Meaning |
 | --- | --- |
-| `Medium · Opus 5.5` | With Smart on: the effort it picked for this message and the model, named with its version from the model id. Hover it to see why. |
+| `Medium · Opus 5.6` | With Smart on: the effort it picked for this message and the model, named with its version from the model id. Hover it to see why. |
 | `◔ 123k / 400k (31%)` | How full the chat is in tokens and percent, and the window it compacts at, both as Claude Code reports them (the same figures as `/context`). It says *default* when Claude Code's own window is in force. Each chat shows its own window, and the figure is read again after every reply, so an `/autocompact` you just ran shows up at once. |
 | `cache 47:12` | Time until the cache goes cold. Yellow from 20 minutes, red from 5, then ❄ Cold. |
 | `→\|← Reduce context` / `Handoff` | Usually *Reduce context*: it opens the compact bar. It changes to Handoff when Haiku 5.5 thinks a fresh chat would work better, for example because the task is done and you start something new; Compact then sits beside it. |
-| `Smart` / `Default` | The switch. *Smart* picks the effort for each message, *Default* keeps the effort the chat has in the app. With Default, the word on the left says what the chat runs on, as the app's footer does, for example *Opus 5.5 · Medium*. |
+| `Smart` / `Default` | The switch. *Smart* picks the effort for each message, *Default* keeps the effort the chat has in the app. With Default, the word on the left says what the chat runs on, as the app's footer does, for example *Opus 5.6 · Medium*. |
 | `⚙` | Opens Settings (pressed again, closes them). Before the setup is done, the same place offers the setup. |
 | Orange mark | The plugin's logo. It pulses softly while Smart decides the effort for your message. |
 
@@ -114,7 +114,7 @@ own Claude login.
 - **Subagents** run at the chat's effort unless Settings → Effort → *Subagents* is on; then Smart reads each
   subagent's task first and picks its effort, Medium or more.
 
-**Which models.** Smart runs on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2. On these the effort can change from one
+**Which models.** Smart runs on Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2. On these the effort can change from one
 message to the next without losing the prompt cache (measured: 99 to 100 % of the chat still read from the cache after
 a change, see [Measurements](measurements.md)). On older models (Fable 5.1, Opus 5 and earlier) a change makes the
 next message reread most of the chat at full price, so Smart pauses there and the bar says *Smart paused*. A Haiku
@@ -164,7 +164,7 @@ not to: you're in the middle of something hard where High matters more than the 
 
 ### What each costs
 
-Example: a cold chat with 210k tokens on Opus 5.5, at list prices. On a subscription the same ratios apply to your usage
+Example: a cold chat with 210k tokens on Opus 5.6, at list prices. On a subscription the same ratios apply to your usage
 limit.
 
 | Option | Once | Per message after | Chat size after |
@@ -174,7 +174,7 @@ limit.
 | Compact with the chat's model | $1.00 | $0.01 | 20k to 50k |
 | Handoff, Quick (Haiku 5.5 writes it) | $0.11 | $0.002 | about 10k |
 
-Prices: Opus 5.5 $4 per million input tokens, $0.20 when cached, $20 output. Haiku 5.5 $0.50 input and $2.50 output
+Prices: Opus 5.6 and 5.5 $4 per million input tokens, $0.20 when cached, $20 output. Haiku 5.5 $0.50 input and $2.50 output
 above 100k tokens. Over ten more messages, carrying on costs about $1.20 to $1.90 more than compacting or handing off.
 Between Compact and Handoff the difference is a cent or less per message.
 
@@ -198,8 +198,8 @@ Settings → Model → *Summaries*:
 - **Auto** (default): Haiku 5.5 when the cache is cold, the chat's own model when it's warm.
 - **Chat's model**: always the chat's model.
 
-Why Auto: with a warm cache, Opus 5.5 reads the chat cheaply and writes a better summary for a few cents more. With a
-cold cache, Opus 5.5 pays full price for the whole chat (about $1 for 210k), Haiku 5.5 about $0.13. Automatic
+Why Auto: with a warm cache, Opus 5.6 reads the chat cheaply and writes a better summary for a few cents more. With a
+cold cache, Opus 5.6 pays full price for the whole chat (about $1 for 210k), Haiku 5.5 about $0.13. Automatic
 compactions usually run right after a reply, while the cache is warm, so Auto mostly matters for the compactions you
 start yourself after a pause. If Haiku 5.5 fails, the chat's model takes over.
 

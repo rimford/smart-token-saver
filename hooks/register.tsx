@@ -14,7 +14,7 @@ import { CREDIT, DATA_DIR, DEFAULT_THEME, GUIDE_URL, ISSUES_URL, OWN_VERSION, PL
 export { CREDIT, DATA_DIR, GUIDE_URL, OWN_VERSION, PLUGIN, PRODUCT_NAME, SUPPORT_HINT, UPSTREAM_BASE, UPSTREAM_NAME, UPSTREAM_URL }
 
 /**
- * A model as every visible text names it: family and version from its id, "claude-opus-5-5[1m]" -> "Opus 5.5",
+ * A model as every visible text names it: family and version from its id, "claude-opus-5-6[1m]" -> "Opus 5.6",
  * "claude-haiku-4-5-20251001" -> "Haiku 4.5". Undefined for an id it cannot read. One place, so a new model version
  * shows with its number without touching any text.
  */
@@ -27,8 +27,8 @@ export function modelDisplayName(id: string): string | undefined {
 // come from them (modelDisplayName).
 const MODEL_IDS: { key: ModelKey; id: string }[] = [
   { key: 'haiku', id: 'claude-haiku-5-5' },
-  { key: 'sonnet', id: 'claude-sonnet-5-5' },
-  { key: 'opus', id: 'claude-opus-5-5' },
+  { key: 'sonnet', id: 'claude-sonnet-5-6' },
+  { key: 'opus', id: 'claude-opus-5-6' },
   { key: 'fable', id: 'claude-fable-5-2' },
 ]
 export const MODELS: { key: ModelKey; label: string; long: string; id: string }[] = MODEL_IDS.map(m => {
@@ -37,9 +37,14 @@ export const MODELS: { key: ModelKey; label: string; long: string; id: string }[
 })
 /** Haiku as the texts name it, with its version: it judges every prompt and writes cold summaries. */
 export const HAIKU = MODELS[0]!.label
-const SONNET = MODELS[1]!.label
+/** The model a prompt sent to `key` runs on, given the chat's model. A 5.6 model only in a chat on 5.6: some plans and
+ *  gateways keep the 5.6 models off until an admin allows them, and a chat on one shows that they are on. */
+export function routedId(key: ModelKey, chatModelId: string): string {
+  if ((key === 'sonnet' || key === 'opus') && !/(opus|sonnet)-5-6/.test(chatModelId)) return `claude-${key}-5-5`
+  return MODELS.find(m => m.key === key)!.id
+}
 export const EFFORTS: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
-// What one token costs relative to an uncached input token, at the ratios of Opus 5.5 and Sonnet 5.5 (cache reads at
+// What one token costs relative to an uncached input token, at the ratios of Opus and Sonnet 5.6 and 5.5 (cache reads at
 // 5 % of input, output at five times). A rough weighting, not a bill: Fable 5.2 reads its cache cheaper (2.5 %), models
 // before 5.5 dearer (10 %). Measured over
 // 80k requests of real Claude Code use, cache reads are about 76% of a session's cost, cache writes 16% and output 8%: effort
@@ -55,11 +60,11 @@ export function writeCost(usage: PricedUsage): number {
   return m * WEIGHT.write + (h + rest) * WEIGHT.write1h
 }
 // Changing effort between two requests keeps the prompt cache on these models only: Claude Code states the level in a
-// message of its own there, after the cached chat. Measured on each of the four (21.11.2026, Claude Code 2.1.330,
-// tools/effort-cache-probe): after every switch 99-100% of the chat was still read from the cache. On Fable 5.1 and
+// message of its own there, after the cached chat. Measured on each of the six (tools/effort-cache-probe: 21.11.2026, Claude Code 2.1.330;
+// Opus 5.6 and Sonnet 5.6 on 23.12.2026, 2.1.357): after every switch 99-100% of the chat was still read from the cache. On Fable 5.1 and
 // older Opus the next request rewrote 56-100% of the cache (measured), which costs more than any effort can save.
 // A new model joins the list once the probe has run on it.
-export const cacheSafe = (modelId: string) => /(opus|sonnet|haiku)-5-5|fable-5-2/.test(modelId)
+export const cacheSafe = (modelId: string) => /(?:(?:opus|sonnet)-5-[56]|haiku-5-5|fable-5-2)(?!\d)/.test(modelId)
 /** A Haiku before 5.5 takes no effort at all. */
 export const noEffort = (modelId: string) => modelId.includes('haiku') && !cacheSafe(modelId)
 // The accent the effort in the footer is written in: the brand violet, or Claude orange when the theme says so.
@@ -278,7 +283,7 @@ const CARDS: readonly { id: SettingsCard; title: string; about: string }[] = [
 ]
 // The Model card: the two ways to run. Effort follows the judge in both.
 const MODEL_CHOICES = [
-  { value: 'on', label: 'Cheaper when it can', tag: 'experimental', about: `${HAIKU} or ${SONNET} may answer. Rarely pays: it rereads the whole chat.` },
+  { value: 'on', label: 'Cheaper when it can', tag: 'experimental', about: `${HAIKU} or Sonnet may answer. Rarely pays: it rereads the whole chat.` },
   { value: 'off', label: "Always the chat's", tag: '', about: 'Every prompt keeps your model.' },
 ] as const
 // The Model card's second picker: who writes a compaction's summary.
@@ -702,8 +707,8 @@ export type Hideable = (typeof HIDEABLE)[number]
 // settings through a settings.read hook, which uninstalling takes away. Where the hook does not take (a policy plugin
 // above it skips it), Setup, the Context card and /smarttokensaver window write it into ~/.claude/settings.json (after
 // a backup); where the file is closed to plugins too, the Context card offers Claude Code's own /autocompact.
-/** The recommended window, also Claude Code's own for Opus 5.5 and Sonnet 5.5 (Haiku 5.5 and Fable 5.2: 1M, read with
- *  2.1.347). 300k was the default before: on real use it cost about as much as 400k and compacted twice as often. */
+/** The recommended window, also Claude Code's own default on its current 1M models since 2.1.334 (1M in some cases, a
+ *  scheduled task for one). 300k was the default before: on real use it cost about as much as 400k and compacted twice as often. */
 export const DEFAULT_WINDOW = 400_000
 export const WINDOW_MIN = 100_000
 export const WINDOW_MAX = 1_000_000
@@ -1314,13 +1319,22 @@ function keyOf(id: string): ModelKey | undefined {
   return MODELS.find(m => id.includes(m.key))?.key
 }
 
+/** A model's family and version, whatever suffix its id carries: a prompt cache belongs to exactly one of these. */
+const versionOf = (id: string) => modelDisplayName(id) ?? id
+
 /** Records the model the session now runs; the pick follows it, so the band never shows a stale one. */
 /** The id of the model the chat runs on, as last seen: its name with its version shows in the bar. */
 let sessionModelId = ''
+/** The chat's own model with the version it runs on ("Opus 5.5" in a chat that stayed there). */
+const labelNow = (key: ModelKey) => (keyOf(sessionModelId) === key ? modelDisplayName(sessionModelId) : undefined) ?? MODELS.find(m => m.key === key)!.label
 /** Nothing to show or count as an effort: the chat runs on a Haiku before 5.5. A prompt routed to Haiku goes to 5.5. */
 const withoutEffort = (key: ModelKey | undefined) => key === 'haiku' && noEffort(sessionModelId)
 async function modelIs($: EngineInterface, id: string) {
+  // Another version of the same model (Opus 5.5 -> 5.6) starts at an effort of its own in Claude Code. With Smart on that
+  // is not the person's pick, so it must not switch Smart off. With Smart off the app's effort counts, whoever set it.
+  const newVersion = id !== '' && sessionModelId !== '' && versionOf(id) !== versionOf(sessionModelId)
   if (id) sessionModelId = id
+  if (newVersion && (await smartIsOn($))) engineEffort = undefined
   const pause = !cacheSafe(id) && keyOf(id) !== 'haiku'
   if (pause !== (await read($, paused))) await update($, paused, () => pause)
   const key = keyOf(id)
@@ -1556,8 +1570,8 @@ export function isCold(left: number | null | undefined, expires: number, now: nu
 async function chatIsCold($: EngineInterface): Promise<boolean> {
   await restoreCache($).catch(() => undefined)
   const now = await $.clock.now().catch(() => Date.now())
-  const key = keyOf(await $.session.model().catch(() => ''))
-  if (key && Object.keys(warmUntil).length && !isWarm(key, now)) return true
+  const id = await $.session.model().catch(() => '')
+  if (keyOf(id) && Object.keys(warmUntil).length && !isWarm(id, now)) return true
   return isCold(await read($, cacheLeft), cacheExpires, now)
 }
 
@@ -2102,7 +2116,7 @@ async function syncSession($: EngineInterface) {
   cacheExpires = 0
   lastResponseAt = undefined
   coldForced = false
-  for (const key of Object.keys(warmUntil) as ModelKey[]) delete warmUntil[key]
+  for (const key of Object.keys(warmUntil)) delete warmUntil[key]
   lastContext = null
   learnedTrigger = null
   learnedFor = ''
@@ -2633,8 +2647,13 @@ async function restoreCache($: EngineInterface) {
   cacheExpires = memo.expires
   cacheTtl = memo.ttl
   lastResponseAt = memo.last
+  // Whose cache it is: after a switch to another version the chat's is cold, also when a reload came in between.
+  if (memo.model) {
+    warmUntil[memo.model] ??= memo.expires
+    warmTtl[memo.model] ??= memo.ttl
+  }
 }
-const rememberCache = ($: EngineInterface) => update($, cacheMemo, () => ({ expires: cacheExpires, ttl: cacheTtl, last: lastResponseAt }))
+const rememberCache = ($: EngineInterface) => update($, cacheMemo, () => ({ expires: cacheExpires, ttl: cacheTtl, last: lastResponseAt, model: versionOf(sessionModelId) }))
 /** Writes the minutes left when they changed; the session's one timer (started in session.start) calls it. */
 // What /smarttokensaver swamp shows as a test: a swamped chat's context.
 const SWAMP_TOKENS = 150_000
@@ -3971,25 +3990,26 @@ export function routeWorth(to: ModelKey, inUse: ModelKey, contextTokens: number,
   const move = contextTokens * MODEL_PRICE[to] * (warm.to ? WEIGHT.read : write)
   return move < stay
 }
-// Until when each model's prompt cache is warm for this chat: set by every main response on it.
-const warmUntil: Partial<Record<ModelKey, number>> = {}
+// Until when each model's prompt cache is warm for this chat, by family and version (versionOf): set by every main
+// response on it. Opus 5.6 cannot read what Opus 5.5 cached.
+const warmUntil: Record<string, number | undefined> = {}
 // On the mod's clock, the same one the cache countdown runs on.
 // The cache lifetime last seen per model: a reply that writes a short 5-minute tail still reads the rest from the
 // 1-hour cache, and that read keeps the hour going, so a 5m reading never pulls a 1h model down (as cacheTouched does).
-const warmTtl: Partial<Record<ModelKey, keyof typeof CACHE_TTL>> = {}
+const warmTtl: Record<string, keyof typeof CACHE_TTL | undefined> = {}
 export function nextWarmTtl(prior: keyof typeof CACHE_TTL | undefined, usage: unknown): keyof typeof CACHE_TTL {
   const seen = cacheTtlOf(usage)
   if (prior === '1h' && mostlyCached(usage) && seen !== '1h') return '1h'
   return seen ?? prior ?? '5m'
 }
 function markWarm(modelId: string, usage: unknown, now: number) {
-  const key = keyOf(modelId)
-  if (!key) return
+  if (!keyOf(modelId)) return
+  const key = versionOf(modelId)
   const ttl = nextWarmTtl(warmTtl[key], usage)
   warmTtl[key] = ttl
   warmUntil[key] = Math.max(warmUntil[key] ?? 0, now + CACHE_TTL[ttl])
 }
-const isWarm = (key: ModelKey, now: number) => (warmUntil[key] ?? 0) > now
+const isWarm = (modelId: string, now: number) => (warmUntil[versionOf(modelId)] ?? 0) > now
 
 // When Haiku last wrote a compaction (for /smarttokensaver debug).
 let lastHaikuCompact = 0
@@ -5416,8 +5436,8 @@ async function dashboardBand($: EngineInterface, e: RenderInput<'AbovePrompt'>) 
               word looked cheap: another font, a late start and a jump back to the text. */}
           <Text key="dash-level" color={wordColor} bold hover={{ scope: 'dash-effort' }}>{v.judging && Svg ? 'Deciding' : what}</Text>
           {/* The model this prompt runs on, dim, after the effort: the judge's routing to a cheaper model shows as it happens. */}
-          {!v.judging && v.auto && MODELS.find(m => m.key === (routed ?? v.modelNow)) ? (
-            <Text key="dash-model" color={DASH_DIM}>{` · ${MODELS.find(m => m.key === (routed ?? v.modelNow))!.label}`}</Text>
+          {!v.judging && v.auto && (routed ?? v.modelNow) ? (
+            <Text key="dash-model" color={DASH_DIM}>{` · ${routed ? modelDisplayName(routedId(routed, sessionModelId)) : labelNow(v.modelNow!)}`}</Text>
           ) : null}
           {/* While the judge decides: the progress bar's thinking dots, as a plain image (its CSS still runs, and a
               redraw does not restart it the way an interactive frame does). */}
@@ -5587,7 +5607,7 @@ async function effortRows($: EngineInterface, e: RenderInput<'AbovePrompt'>, opt
     <Box flexDirection="row" alignItems="center" gap={1}>
       {MODELS.map(m =>
         m.key === inUse ? (
-          <Button key={`m-${m.key}`} variant="primary" label={m.label} onPress={setModel(m.key)} />
+          <Button key={`m-${m.key}`} variant="primary" label={labelNow(m.key)} onPress={setModel(m.key)} />
         ) : (
           <Button key={`m-${m.key}`} plain dimColor label={m.label} onPress={setModel(m.key)} />
         ),
@@ -6100,6 +6120,12 @@ export const register: Register = (on, options) => {
       lastResponseAt = now - r.seconds_since_last_response * 1000
       const left = lastResponseAt + CACHE_TTL[cacheTtl]
       cacheExpires = r.prompt_cache_likely_expired || left <= now ? now - 1 : left
+      // The model the chat comes back on: a switch to another version before the first reply is then seen as cold.
+      const id = await $.session.model().catch(() => '')
+      if (keyOf(id)) {
+        warmUntil[versionOf(id)] = cacheExpires
+        warmTtl[versionOf(id)] = cacheTtl
+      }
       await rememberCache($)
       await checkSwamp($).catch(() => undefined)
       await showCache($).catch(() => undefined)
@@ -6565,7 +6591,7 @@ Saved to ${out}.md and .json` }
           }
           // A switch to a model whose cache is cold writes the whole chat to it: stay when that costs more than it saves.
           const now = await $.clock.now().catch(() => Date.now())
-          if (to && !routeWorth(to, inUse, lastContext?.tokens ?? 0, { to: isWarm(to, now), inUse: !(await chatIsCold($)) })) {
+          if (to && !routeWorth(to, inUse, lastContext?.tokens ?? 0, { to: isWarm(routedId(to, modelId), now), inUse: !(await chatIsCold($)) })) {
             void proof($, `stays on ${inUse}: ${to} has a cold cache, switching would cost more`)
             to = null
           }
@@ -6641,7 +6667,7 @@ Saved to ${out}.md and .json` }
     }
     // The judge put this prompt on a cheaper model: each of its requests goes there, at the picked effort.
     if (e.agentId === undefined && routed && (await smartIsOn($))) {
-      const to = MODELS.find(m => m.key === routed)!.id
+      const to = routedId(routed, e.model)
       const picked = await read($, pick)
       const effort = picked?.effort ?? e.effort
       void proof($, `request ${e.index}: ${e.model} -> ${to} at ${effort}`)
@@ -8154,9 +8180,9 @@ Saved to ${out}.md and .json` }
         const explain = own || setupOwnOpen
           ? `Individual: type a size (100k to ${modelWindow > 0 ? windowLabel(Math.min(modelWindow, WINDOW_MAX)) : '1M'}, e.g. 250k) and press Enter.${own ? ` Picked: ${windowLabel(picked)}.` : ''}`
           : picked === DEFAULT_WINDOW && narrow ? '400k (recommended): compacts at about 367k tokens. Long sessions cost much less than at 1M.'
-          : picked === DEFAULT_WINDOW ? '400k (recommended): the chat compacts at about 367k tokens. Every message rereads the whole chat, so long sessions cost much less than at 1M. Claude Code uses 400k itself on Opus 5.5 and Sonnet 5.5.'
+          : picked === DEFAULT_WINDOW ? '400k (recommended): the chat compacts at about 367k tokens. Every message rereads the whole chat, so long sessions cost much less than at 1M. It is also what Claude Code itself uses on its current models by default.'
           : picked === 300_000 ? '300k: compacts about twice as often as 400k. On real use it cost about the same.'
-          : picked === null ? 'Claude Code default: no size set. Claude Code picks one per model: 400k on Opus 5.5 and Sonnet 5.5, 1M on Haiku 5.5 and Fable 5.2.'
+          : picked === null ? 'Claude Code default: no size set. Claude Code picks one per model: 400k on its current models, 1M in some cases, such as scheduled tasks.'
           : `${windowLabel(picked)}: the size this chat runs on now.`
         // Where the plugin cannot set it, a size new chats do not get yet is applied here (Apply) before Next: the
         // settings file for new chats, or, where Claude Code keeps that file from plugins, the step that is the person's.

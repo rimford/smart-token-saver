@@ -18,7 +18,7 @@ is merged without the maintainer's explicit OK.
 | Desktop panels: one shell in the slot's shape, Always dark / Always light paint the plugin only | `hooks/pinned.ts`, `hooks/theme.ts` (`setPinned`, `themedEls`), `hooks/register.tsx` (`panelFrame`, `underSlot`, the AbovePrompt hook's end) |
 | One look for the plain panels: a soft orange fade and faint staggered dots, drawn once by the shell; alert bands, the setup guide and a running handoff keep their own | `hooks/pinned.ts` (`slotWash`), `hooks/register.tsx` (`ownArt`, `ownLook`, the AbovePrompt hook) |
 | Swamp band names the compaction point ("compacts at 367k"), handoff bar explains the picked way on | `hooks/register.tsx` (`untilCompaction`, `handoffAfterNote`) |
-| Smart runs on the four current models (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2), each measured; Haiku 5.5 takes an effort | `hooks/register.tsx` (`cacheSafe`, `noEffort`, `withoutEffort`), `tools/effort-cache-probe` (run it before a model joins the list) |
+| Smart runs on six models (Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2), each measured; Haiku 5.5 takes an effort | `hooks/register.tsx` (`MODEL_IDS`, `routedId`, `cacheSafe`, `noEffort`, `withoutEffort`), `tools/effort-cache-probe` (run it before a model joins the list) |
 | No rim glow around the bar (judge, Auto on, cold band): the mark pulses instead | removed in 1.0.0 with its redraw schedule (`judgeGlowSvg`, `judgeGlowAt`, `drawGlowSteps`, `autoGlowSvg`, `coldGlowSvg`); must not come back |
 | No outside judge, no upstream self-update | removed in 1.0.0; must not come back |
 

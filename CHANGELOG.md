@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.1 (2026-12-23)
+
+For Opus 5.6 and Sonnet 5.6. Prices are those of the 5.5 models.
+
+- **Smart runs on Opus 5.6 and Sonnet 5.6.** It paused there before. Measured first: after an effort change, 99.6 % or
+  more of the chat is still read from the prompt cache.
+- **Going from Opus 5.5 to 5.6 in a chat no longer switches Smart off.** Claude Code starts 5.6 at Medium, and the plugin
+  took that for a pick of yours.
+- **The new version counts as a cold cache.** A prompt cache belongs to one model version. After a switch from 5.5 to 5.6,
+  *Summaries: Auto* now lets Haiku write the summary until the new version has answered once.
+- ***Cheaper when it can*** sends simple messages to Sonnet 5.6 in a chat on Opus 5.6, and to Sonnet 5.5 in every other
+  chat, because some plans keep the 5.6 models off until an admin allows them.
+- The bar and the model row name the version the chat runs on, also when a newer one is out.
+- **Corrected: Claude Code's own window.** 1.1.0 said it lets Haiku 5.5 and Fable 5.2 grow to 1M. Its default is 400k on
+  all current 1M models, more only in some cases ([details](docs/compaction-window.md)). The plugin's default stays 400k.
+
 ## 1.1.0 (2026-12-15)
 
 New defaults, after four weeks of measuring. The numbers are in [docs/measurements.md](docs/measurements.md).

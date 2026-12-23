@@ -5,7 +5,7 @@ the effort from message to message, so it may only run on models where the answe
 `hooks/register.tsx`). Run this before a new model joins that list.
 
 ```
-python3 -I tools/effort-cache-probe/probe.py claude-fable-5-2 claude-opus-5-5
+python3 -I tools/effort-cache-probe/probe.py claude-opus-5-6 claude-sonnet-5-6
 ```
 
 It exits 0 when every named model kept its cache and prints one line per request.
@@ -34,7 +34,17 @@ Share of each request read from the cache after an effort change, lowest value o
 | Opus 5.5 | 100.0 % | 99.5 % | 97 / 192 |
 | Fable 5.2 | 100.0 % | 99.6 % | 145 / 192 |
 
-What was written after a change was the new turn only (20 to 360 tokens of a chat of about 52k). The thinking tokens
+Opus 5.6 and Sonnet 5.6, 23.12.2026 (Claude Code 2.1.357, same login), one run each with the thought and tool turns:
+
+| Model | lowest share after a change | thinking tokens at low / xhigh |
+| --- | --- | --- |
+| Opus 5.6 | 99.7 % | 117 / 103 |
+| Sonnet 5.6 | 99.6 % | 0 / 159 |
+
+On Opus 5.6 the one question at low took as much thought as the one at xhigh, so this run shows that the cache holds, not
+how strongly the effort works there.
+
+In the November runs, what was written after a change was the new turn only (20 to 360 tokens of a chat of about 52k). The thinking tokens
 show that the effort the mod sends takes hold; they are one question each, so read them as a sign, not as a measure.
 The whole measurement cost about $1.60 at API prices.
 

@@ -4,10 +4,16 @@ Every message rereads the whole chat. A chat at 800k pays for 800k tokens on eve
 short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving, bigger than the
 cold-chat warning.
 
-The default is **400k**. Claude Code has picked up the same idea: read on 15 December 2026 with version 2.1.347, it sets
-400k itself on Opus 5.5 and Sonnet 5.5, and still lets Haiku 5.5 and Fable 5.2 grow to one million tokens. So on Opus and
-Sonnet the default changes nothing, and on the other two it is the saving below, provided Claude Code takes the size
+The default is **400k**. Claude Code has picked up the same idea: 400k is
+[its own default](https://code.claude.com/docs/en/model-config#default-auto-compact-thresholds) on the current models with a
+1M context (Opus 4.7 and later, Sonnet 5 and later, Haiku 5.5, Fable). In a normal chat there the plugin's default changes
+nothing. By Claude Code's documentation (read on 23 December 2026) these still run to 1M or higher than 400k: a scheduled
+desktop task, a resumed chat that is already past 400k, a very large system prompt, and Claude Code before 2.1.334. There a
+size of your own is the saving below, provided Claude Code takes it
 ([where it may not](known-limitations.md#the-window-through-a-plugin-hook)).
+
+Version 1.1.0 said here that Claude Code lets Haiku 5.5 and Fable 5.2 grow to 1M. That is not its rule: on
+23 December, with version 2.1.357 and a subscription login, all six current models came up with 400k.
 
 **Window and compaction point.** Claude Code compacts a chat about 33k tokens below its window. With the default of
 400k, a chat compacts at about 367k.
@@ -72,7 +78,7 @@ saving did not show:
 | Automatic compactions per 100 requests | 0.60 instead of 0.27, so 2.2 times as many |
 | Waiting for compactions | about 15 minutes more per week |
 
-Cache reads are what a smaller window saves, and they cost half as much on Opus 5.5 as before. What is left is eaten up by
+Cache reads are what a smaller window saves, and they cost half as much on Opus 5.5 and 5.6 as before. What is left is eaten up by
 the extra compactions (about 2 %), and each one drops detail from the chat and makes Claude reread about 9k tokens of
 files. So 300k costs the same and interrupts more. Corrections by the user did not go up visibly.
 
@@ -90,7 +96,8 @@ is why the window is a setting.
 - Settings → *Context size* → *New chats*, or `/smarttokensaver window 350000` (also `350k`, `1M`) for any value from
   100k to 1M. A default above what the current model holds is saved, and the answer says it changes nothing in this chat;
   `/smarttokensaver window this <size>` refuses a size the model cannot hold.
-- *Claude Code default* leaves the limit to Claude Code: 400k on Opus 5.5 and Sonnet 5.5, 1M on Haiku 5.5 and Fable 5.2.
+- *Claude Code default* leaves the limit to Claude Code: 400k on its current models, more in the cases named above. A size
+  saved with `/autocompact` counts for one model version: what you saved for Opus 5.5 does not carry over to Opus 5.6.
 - The Context size card shows the limit of the current chat and, if different, the one new chats get
   (*New & current: 400k*, or *New: 400k / Current: 300k*).
 - If your organization sets a limit, it wins, and the card says so. A limit you saved with `/autocompact` for one

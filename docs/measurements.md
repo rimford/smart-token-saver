@@ -55,7 +55,8 @@ a real mix of messages.
 ## An effort change keeps the prompt cache
 
 Smart only runs on models where the effort can change between messages without losing the prompt cache. Measured on
-21 November 2026 with Claude Code 2.1.330 on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2: after an effort change, 99
+21 November 2026 with Claude Code 2.1.330 on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2,
+and on 23 December 2026 with 2.1.357 on Opus 5.6 and Sonnet 5.6: after an effort change, 99
 to 100 % of the chat is still read from the cache, also across tool calls. On older models (Fable 5.1, Opus 5 and
 earlier) a change rereads most of the chat at full price, so Smart pauses there.
 
@@ -77,7 +78,7 @@ Tokens are weighted by price, relative to one input token:
 | Output | 5 |
 
 Claude Code writes its cache for one hour, so a write Claude Code does not split by lifetime counts as a 1-hour write.
-The weights are the price ratios of Opus 5.5 and Sonnet 5.5. Fable 5.2 reads its cache cheaper (2.5 % of input),
+The weights are the price ratios of Opus and Sonnet 5.6 and 5.5. Fable 5.2 reads its cache cheaper (2.5 % of input),
 models before 5.5 dearer (10 %), so there the cache share is a little off. A message the judge gave no verdict for is
 counted at the effort it ran on. The figures are a comparison between levels in one chat, not a bill.
 

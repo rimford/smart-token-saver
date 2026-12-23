@@ -1,7 +1,7 @@
 import { describe, expect, mock, test as baseTest } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
-import { handoffAfterNote, noEffort, bugReportUrl, listedVersion, abArmFor, COMMAND_MODE_NOTE, commandPending, COMMAND_MAYBE_NOTE, modelDisplayName, chatWindowChoices, needsAutocompact, reviewLink, SKIP_FOREVER_AT, helperFloor, namedEffort, hotVisible, looksLikeRedo, REDO_STAY_PROMPTS, routeWorth, tipped, bounded, handoffEvidence, parseHandoffAnswer, parseVerdict, capped, resetLabel, HANDOFF_PROMPT, handoffMessage, withAttachments, endsOnQuestion, keepsEffort, benchGrade, benchReport, contextFrom, readConfig, asSpent, cacheColor, cacheLabel, cacheClock, cacheSafe, cacheTtlOf, mostlyCached, isFollowUp, savedText, forkOutcome, setupNext, setupBack, setupCounter, dashboardLines, flashColor, handoffGlowStep, weighted, handoffLook, isNewer, latestRelease, updateSnoozed, claudeCandidates, noClaudeHint, compactTranscript, thresholds, isCold, parseWindow, windowLabel, withWindow, windowStatus, windowNote, compactPlan, fitTranscript, COMPACT_MAX_CHARS, COMPACT_TAIL, contextLine, setupSteps, windowStepNeeded, duplicateInstalls, staleLogs, abConfigTag, reviewPrompt, VERSION_RE, DEFAULT_WINDOW, LEAN_STOPS, GUIDE_URL, PRODUCT_NAME, OWN_VERSION, UPSTREAM_BASE, CREDIT, SUPPORT_HINT, hoverTips, otherBuilds, otherBuildText, withWindowSafe, chatWindowSteps, effectiveWindow, effectiveThresholds, ownInstall, ownInstalls, uninstallLine, uninstallArgs, PLUGIN_ID_RE, chatWindowState, chatWindowWords, windowNeedsCommand, autocompactLine, AUTOCOMPACT_NOTE, sendHint, FILE_MODE_NOTE, REFUSED_HINT, REFUSED_NOTE, settingsChatPrompt, settingsChatLink, withUserWindow, raisedToOffer, COMPACT_BLOCKED_NOTE, hasPreCompactHooks, hooksFileHasPreCompact, transcriptPrint, upstreamGitArgs, UPSTREAM_GIT_ENV, settleRaised, retargetRaised, nextWarmTtl, AB_LOG_NAME, pulseShows, learnTrigger, withLearned, autoSwampFrom, MAINTAINER_MEASURE_DEFAULT, SLIM_LABEL } from '../hooks/register'
+import { handoffAfterNote, noEffort, bugReportUrl, listedVersion, abArmFor, COMMAND_MODE_NOTE, commandPending, COMMAND_MAYBE_NOTE, modelDisplayName, chatWindowChoices, needsAutocompact, reviewLink, SKIP_FOREVER_AT, helperFloor, namedEffort, hotVisible, looksLikeRedo, REDO_STAY_PROMPTS, routedId, routeWorth, tipped, bounded, handoffEvidence, parseHandoffAnswer, parseVerdict, capped, resetLabel, HANDOFF_PROMPT, handoffMessage, withAttachments, endsOnQuestion, keepsEffort, benchGrade, benchReport, contextFrom, readConfig, asSpent, cacheColor, cacheLabel, cacheClock, cacheSafe, cacheTtlOf, mostlyCached, isFollowUp, savedText, forkOutcome, setupNext, setupBack, setupCounter, dashboardLines, flashColor, handoffGlowStep, weighted, handoffLook, isNewer, latestRelease, updateSnoozed, claudeCandidates, noClaudeHint, compactTranscript, thresholds, isCold, parseWindow, windowLabel, withWindow, windowStatus, windowNote, compactPlan, fitTranscript, COMPACT_MAX_CHARS, COMPACT_TAIL, contextLine, setupSteps, windowStepNeeded, duplicateInstalls, staleLogs, abConfigTag, reviewPrompt, VERSION_RE, DEFAULT_WINDOW, LEAN_STOPS, GUIDE_URL, PRODUCT_NAME, OWN_VERSION, UPSTREAM_BASE, CREDIT, SUPPORT_HINT, hoverTips, otherBuilds, otherBuildText, withWindowSafe, chatWindowSteps, effectiveWindow, effectiveThresholds, ownInstall, ownInstalls, uninstallLine, uninstallArgs, PLUGIN_ID_RE, chatWindowState, chatWindowWords, windowNeedsCommand, autocompactLine, AUTOCOMPACT_NOTE, sendHint, FILE_MODE_NOTE, REFUSED_HINT, REFUSED_NOTE, settingsChatPrompt, settingsChatLink, withUserWindow, raisedToOffer, COMPACT_BLOCKED_NOTE, hasPreCompactHooks, hooksFileHasPreCompact, transcriptPrint, upstreamGitArgs, UPSTREAM_GIT_ENV, settleRaised, retargetRaised, nextWarmTtl, AB_LOG_NAME, pulseShows, learnTrigger, withLearned, autoSwampFrom, MAINTAINER_MEASURE_DEFAULT, SLIM_LABEL } from '../hooks/register'
 import { MARK_PULSE_MS, markLogoSvg } from '../hooks/brand-head'
 import { ART_COLUMNS, artFrame, artPixel, MOVING } from '../hooks/art'
 import { CONFIG_DEFAULTS } from '../hooks/defaults'
@@ -54,7 +54,7 @@ function judgeSays(on: On, text: string) {
 let testStore = new Map<string, unknown>()
 let storeTaps: ((key: string, value: unknown) => void)[] = []
 
-function engine(on: On, env: Record<string, string> = {}, sessionModel = 'claude-opus-5-5', said: { role: string; text: string }[] = [], stored?: Record<string, unknown>) {
+function engine(on: On, env: Record<string, string> = {}, sessionModel: string | (() => string) = 'claude-opus-5-5', said: { role: string; text: string }[] = [], stored?: Record<string, unknown>) {
   // The store as mock.store keeps it, plus a tap (savedSets) and a handle a test writes through as another chat would.
   testStore = new Map(Object.entries(stored ?? {}))
   storeTaps = []
@@ -70,7 +70,7 @@ function engine(on: On, env: Record<string, string> = {}, sessionModel = 'claude
   on('prompt.submit', (_$, e) => ({ text: e.text }))
   on('ui.status', () => ({ value: undefined }))
   on('session.messages', () => ({ value: said }) as never)
-  on('session.model', () => ({ value: sessionModel }))
+  on('session.model', () => ({ value: typeof sessionModel === 'function' ? sessionModel() : sessionModel }))
   on('command.list', () => ({ value: [{ name: 'model' }, { name: 'effort' }, { name: 'session-handoff', source: 'user' }] as never }))
 }
 
@@ -335,6 +335,80 @@ describe('model in use', () => {
 
     await step($, 'medium')
     expect(sent[0]).toEqual({ model: 'claude-opus-5-5', effort: 'low' })
+    await ui.unmount()
+  })
+})
+
+describe('Opus 5.6 and Sonnet 5.6', () => {
+  /** One request on a named model. */
+  const run = async ($: Engine, model: string, effort: 'low' | 'medium' | 'high', index = 0) => {
+    for await (const _ of $.turn.step({ turnId: 't1', index, model, effort, messageCount: 1 })) {
+      // drain
+    }
+  }
+
+  for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+    test(`Smart picks the effort on ${id}`, async ($, on) => {
+      engine(on, {}, id)
+      judgeSays(on, '{"model":"sonnet","effort":"low","why":"x"}')
+      const sent = recordSteps(on)
+      await $.prompt.submit({ text: 'rename the function', wait: false, origin: { kind: 'composer' } })
+      await run($, id, 'medium')
+      expect(sent[0]).toEqual({ model: id, effort: 'low' })
+    })
+  }
+
+  for (const [chat, sonnet] of [['claude-opus-5-6', 'claude-sonnet-5-6'], ['claude-opus-5-5', 'claude-sonnet-5-5'], ['claude-fable-5-2', 'claude-sonnet-5-5']] as const) {
+    test(`a simple prompt in a chat on ${chat} goes to ${sonnet}`, { options: { modelAuto: 'on' } } as never, async ($, on) => {
+      engine(on, {}, chat)
+      judgeSays(on, '{"model":"sonnet","effort":"low","why":"simple"}')
+      const sent = recordSteps(on)
+      await $.prompt.submit({ text: 'rename the function', wait: false, origin: { kind: 'composer' } })
+      await run($, chat, 'medium')
+      expect(sent[0].model).toBe(sonnet)
+    })
+  }
+
+  for (const on5 of [true, false]) {
+    test(`Opus 5.5 to 5.6 in a chat brings the app's own effort for 5.6: Smart ${on5 ? 'stays on' : 'off, that effort counts'}`, { options: { smartEffort: on5 ? 'on' : 'off' } } as never, async ($, on) => {
+      const now = { model: 'claude-opus-5-5' }
+      engine(on, {}, () => now.model)
+      judgeSays(on, '{"model":"opus","effort":"low","why":"x"}')
+      on('classic.PostModelSwitch', () => ({}) as never)
+      const sent = recordSteps(on)
+      await $.prompt.submit({ text: 'first', wait: false, origin: { kind: 'composer' } })
+      await run($, now.model, 'high')
+      now.model = 'claude-opus-5-6'
+      await $.classic.PostModelSwitch({ from_model: 'claude-opus-5-5', to_model: 'claude-opus-5-6', requested_model: 'opus', source: 'picker', context_tokens: 0 } as never)
+      await $.prompt.submit({ text: 'second', wait: false, origin: { kind: 'composer' } })
+      await run($, now.model, 'medium')
+      expect(sent.map(x => x.effort)).toEqual(on5 ? ['low', 'low'] : ['high', 'medium'])
+      expect(testStore.get('isAuto')).toBeUndefined()
+      // On 5.6 the person's own pick still switches Smart off.
+      await run($, now.model, 'high', 1)
+      expect(sent[2].effort).toBe('high')
+      expect(testStore.get('isAuto')).toBe(on5 ? false : undefined)
+    })
+  }
+
+  test('routedId: a 5.6 model only in a chat on 5.6', () => {
+    expect(routedId('opus', 'claude-fable-5-2')).toBe('claude-opus-5-5')
+    expect(routedId('sonnet', 'claude-opus-5-5[1m]')).toBe('claude-sonnet-5-5')
+    expect(routedId('sonnet', 'claude-opus-5-6[1m]')).toBe('claude-sonnet-5-6')
+    expect(routedId('haiku', 'claude-opus-5-5')).toBe('claude-haiku-5-5')
+  })
+
+  test('the bar names the version the chat runs on, not the newest', { options: { layout: 'default' } } as never, async ($, on) => {
+    engine(on, {}, 'claude-opus-5-5')
+    mock.clock(on)
+    judgeSays(on, '{"model":"opus","effort":"low","why":"x"}')
+    recordSteps(on)
+    await $.prompt.submit({ text: 'hej', wait: false, origin: { kind: 'composer' } })
+    await run($, 'claude-opus-5-5', 'medium')
+    const ui = await $.ui.mount(DESK_BAND)
+    const text = await drawn(ui)
+    expect(text).toContain('Opus 5.5')
+    expect(text).not.toContain('Opus 5.6')
     await ui.unmount()
   })
 })
@@ -693,8 +767,14 @@ describe('footer text', () => {
 })
 
 describe('helpers', () => {
-  test('cacheSafe: effort may change on the four measured models only; a Haiku before 5.5 takes none', () => {
+  test('cacheSafe: effort may change on the six measured models only; a Haiku before 5.5 takes none', () => {
     expect(cacheSafe('claude-opus-5-5')).toBe(true)
+    expect(cacheSafe('claude-opus-5-6')).toBe(true)
+    expect(cacheSafe('claude-opus-5-6[1m]')).toBe(true)
+    expect(cacheSafe('us.anthropic.claude-sonnet-5-6')).toBe(true)
+    // Not measured, so not on the list.
+    expect(cacheSafe('claude-opus-5-7')).toBe(false)
+    expect(cacheSafe('claude-haiku-5-6')).toBe(false)
     expect(cacheSafe('claude-sonnet-5-5[1m]')).toBe(true)
     expect(cacheSafe('claude-fable-5-2')).toBe(true)
     expect(cacheSafe('claude-haiku-5-5')).toBe(true)
@@ -1849,7 +1929,7 @@ describe('compaction by Haiku', () => {
     expect(toasts.join(' ')).toContain("The chat's model writes it.")
   })
 
-  test('warm on Opus, then a switch to a model the chat has not run on: /compact counts as cold and Haiku writes it', async ($, on) => {
+  for (const next of ['claude-sonnet-5-5', 'claude-opus-5-6']) test(`warm on Opus 5.5, then a switch to ${next}, which the chat has not run on: /compact counts as cold and Haiku writes it`, async ($, on) => {
     const now = { model: 'claude-opus-5-5' }
     mock.store(on)
     mock.env(on, { SMARTTOKENSAVER_MODEL_UI: '1' })
@@ -1878,8 +1958,8 @@ describe('compaction by Haiku', () => {
     await $.session.compact({})
     expect(ran.core).toBe(1)
     expect(asked).toEqual([])
-    // Switched to Sonnet before any reply: Sonnet's cache for this chat is cold.
-    now.model = 'claude-sonnet-5-5'
+    // Switched before any reply: a cache belongs to one model version, so the new one's is cold.
+    now.model = next
     await $.session.compact({})
     expect(ran.core).toBe(1)
     expect(asked).toEqual(['claude-haiku-5-5'])
@@ -4104,7 +4184,7 @@ describe('updates', () => {
   })
 
   test('the one button says Compact, opens the compact step, and stays on a narrow bar', DESK, async ($, on) => {
-    world(on, { installed: '1.1.0', latest: '1.1.0' })
+    world(on, { installed: '1.1.1', latest: '1.1.1' })
     await start($)
     await settle()
     const wide = await $.ui.mount({ plugin: 'smarttokensaver', surface: 'desktop', ...BAND })
@@ -4125,7 +4205,7 @@ describe('updates', () => {
 
   // An upstream release is reviewed in a new session, never installed in place.
   test('Settings shows no Star link anywhere; it belongs on the Updated card only', DESK, async ($, on) => {
-    world(on, { installed: '1.1.0', latest: '1.1.0' })
+    world(on, { installed: '1.1.1', latest: '1.1.1' })
     await start($)
     await settle()
     const ui = await $.ui.mount({ plugin: 'smarttokensaver', surface: 'desktop', ...BAND })
@@ -4138,7 +4218,7 @@ describe('updates', () => {
   })
 
   test('Support, Updates: a newer version on its marketplace is offered above the prompt; Update runs claude plugin update for this install', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.0.0', latest: '1.1.0', env: { HOME: '/home/t', SMARTTOKENSAVER_MAINTAINER: '0' }, installedAs: { id: 'smarttokensaver@stts', scope: 'user' } })
+    const w = world(on, { installed: '1.0.0', latest: '1.1.1', env: { HOME: '/home/t', SMARTTOKENSAVER_MAINTAINER: '0' }, installedAs: { id: 'smarttokensaver@stts', scope: 'user' } })
     on('ui.toast', () => ({ value: undefined }) as never)
     await start($)
     await settle()
@@ -4146,7 +4226,7 @@ describe('updates', () => {
     await pastSetup(ui)
     await settle()
     expect(w.ran).toContain('claude plugin marketplace update stts')
-    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.0 is out')
+    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.1 is out')
     await ui.press({ key: 'update-go' })
     await settle()
     expect(w.ran).toContain('claude plugin update smarttokensaver@stts --scope user')
@@ -4156,7 +4236,7 @@ describe('updates', () => {
   })
 
   test('Support, Updates: an update that fails says so and brings its card back', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.0.0', latest: '1.1.0', failsOn: argv => argv.includes('plugin update'), env: { HOME: '/home/t', SMARTTOKENSAVER_MAINTAINER: '0' }, installedAs: { id: 'smarttokensaver@stts', scope: 'user' } })
+    const w = world(on, { installed: '1.0.0', latest: '1.1.1', failsOn: argv => argv.includes('plugin update'), env: { HOME: '/home/t', SMARTTOKENSAVER_MAINTAINER: '0' }, installedAs: { id: 'smarttokensaver@stts', scope: 'user' } })
     const told: string[] = []
     on('ui.toast', (_$, e) => {
       told.push(String((e as { text?: string }).text ?? e))
@@ -4167,31 +4247,31 @@ describe('updates', () => {
     const ui = await $.ui.mount({ plugin: 'smarttokensaver', surface: 'desktop', ...BAND })
     await pastSetup(ui)
     await settle()
-    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.0 is out')
+    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.1 is out')
     await ui.press({ key: 'update-go' })
     await settle()
     expect(told.join(' ')).toContain('the update failed')
     expect(told.join(' ')).not.toContain('is installed')
-    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.0 is out')
+    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.1 is out')
     await ui.unmount()
   })
 
   test('Support, Updates: Skip holds for Check now and /smarttokensaver support, which says what it found', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.0.0', latest: '1.1.0', env: { HOME: '/home/t', SMARTTOKENSAVER_MAINTAINER: '0' }, installedAs: { id: 'smarttokensaver@stts', scope: 'user' } })
+    const w = world(on, { installed: '1.0.0', latest: '1.1.1', env: { HOME: '/home/t', SMARTTOKENSAVER_MAINTAINER: '0' }, installedAs: { id: 'smarttokensaver@stts', scope: 'user' } })
     on('ui.toast', () => ({ value: undefined }) as never)
     await start($)
     await settle()
     const ui = await $.ui.mount({ plugin: 'smarttokensaver', surface: 'desktop', ...BAND })
     await pastSetup(ui)
     await settle()
-    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.0 is out')
+    expect(await drawn(ui)).toContain('Smart Token Saver 1.1.1 is out')
     await ui.press({ key: 'update-skip' })
     await settle()
-    expect(await drawn(ui)).not.toContain('1.1.0 is out')
+    expect(await drawn(ui)).not.toContain('1.1.1 is out')
     const said = String(((await $.command.run({ command: 'smarttokensaver', args: 'support' })) as { text?: string }).text)
     expect(said).toContain('the newest version is skipped')
     await settle()
-    expect(await drawn(ui)).not.toContain('1.1.0 is out')
+    expect(await drawn(ui)).not.toContain('1.1.1 is out')
     expect(w.ran.filter(r => r.startsWith('claude plugin update'))).toEqual([])
     await ui.unmount()
   })
@@ -4199,16 +4279,16 @@ describe('updates', () => {
   test('listedVersion reads the version of this install only: same scope, same project', () => {
     const installed = { plugins: { 'smarttokensaver@stts': [
       { scope: 'project', projectPath: '/p/a', version: '1.0.0' },
-      { scope: 'user', version: '1.1.0' },
+      { scope: 'user', version: '1.1.1' },
     ] } }
-    expect(listedVersion(installed, { id: 'smarttokensaver@stts', scope: 'user' })).toBe('1.1.0')
+    expect(listedVersion(installed, { id: 'smarttokensaver@stts', scope: 'user' })).toBe('1.1.1')
     expect(listedVersion(installed, { id: 'smarttokensaver@stts', scope: 'project', projectPath: '/p/a' })).toBe('1.0.0')
     expect(listedVersion(installed, { id: 'smarttokensaver@stts', scope: 'project', projectPath: '/p/b' })).toBe('')
     expect(listedVersion(null, { id: 'x@y', scope: 'user' })).toBe('')
   })
 
   test('Uninstall in Customize asks for a second press, then uninstalls this install, in its scope, and reloads', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, installedAs: { id: 'smarttokensaver@team', scope: 'project', projectPath: '/work/p' } })
+    const w = world(on, { installed: '1.1.1', latest: '1.1.1', env: { HOME: '/home/t' }, installedAs: { id: 'smarttokensaver@team', scope: 'project', projectPath: '/work/p' } })
     on('ui.toast', () => ({ value: undefined }) as never)
     await start($)
     await settle()
@@ -4231,7 +4311,7 @@ describe('updates', () => {
   })
 
   test('Uninstall of a copy loaded from a folder (not in the plugin list) runs nothing and says why', DESK, async ($, on) => {
-    const w = world(on, { installed: '1.1.0', latest: '1.1.0' })
+    const w = world(on, { installed: '1.1.1', latest: '1.1.1' })
     const toasts: string[] = []
     on('ui.toast', (_$, e) => {
       toasts.push(String((e as { text?: string }).text ?? e))
@@ -4254,7 +4334,7 @@ describe('updates', () => {
 
   test('Uninstall with one cached copy for two projects removes the install of this chat\'s project, in that project', DESK, async ($, on) => {
     const w = world(on, {
-      installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, root: '/work/b',
+      installed: '1.1.1', latest: '1.1.1', env: { HOME: '/home/t' }, root: '/work/b',
       // Claude Code caches one copy per marketplace, plugin and version: both project installs share the path.
       installedAll: { 'smarttokensaver@team': [{ scope: 'project', installPath: ROOT, projectPath: '/work/a' }, { scope: 'project', installPath: ROOT, projectPath: '/work/b' }] },
     })
@@ -4277,7 +4357,7 @@ describe('updates', () => {
 
   test('Uninstall: a project install at the same path for another project does not count, so the user install goes', DESK, async ($, on) => {
     const w = world(on, {
-      installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, root: '/work/b',
+      installed: '1.1.1', latest: '1.1.1', env: { HOME: '/home/t' }, root: '/work/b',
       installedAll: { 'smarttokensaver@team': [{ scope: 'user', installPath: ROOT }, { scope: 'project', installPath: ROOT, projectPath: '/work/my project' }] },
     })
     const toasts: string[] = []
@@ -4307,7 +4387,7 @@ describe('updates', () => {
 
   test('Uninstall that cannot tell which install runs (user and this project at one path) runs nothing and gives the lines', DESK, async ($, on) => {
     const w = world(on, {
-      installed: '1.1.0', latest: '1.1.0', env: { HOME: '/home/t' }, root: '/work/b',
+      installed: '1.1.1', latest: '1.1.1', env: { HOME: '/home/t' }, root: '/work/b',
       installedAll: { 'smarttokensaver@team': [{ scope: 'user', installPath: ROOT }, { scope: 'project', installPath: ROOT, projectPath: '/work/b' }] },
     })
     const toasts: string[] = []
@@ -5526,7 +5606,7 @@ describe('Lab, About and the guide', () => {
 
   test('the names and versions live in one place', () => {
     expect(PRODUCT_NAME).toBe('Smart Token Saver')
-    expect(OWN_VERSION).toBe('1.1.0')
+    expect(OWN_VERSION).toBe('1.1.1')
     expect(UPSTREAM_BASE).toMatch(VERSION_RE)
     expect(GUIDE_URL).toBe('https://rimford.github.io/smart-token-saver/guide/')
   })

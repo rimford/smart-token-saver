@@ -9,6 +9,7 @@ notices are in [LICENSE](LICENSE) and stay with every copy.
 | --- | --- | --- | --- |
 | 1.0.0 | 1.72.0 | 7912a6c | 2026-11-23 |
 | 1.1.0 | 1.72.0 | 7912a6c | 2026-12-15 |
+| 1.1.1 | 1.72.0 | 7912a6c | 2026-12-23 |
 
 `UPSTREAM_BASE` in `hooks/names.ts` holds the base version the code compares new upstream releases against. Change it
 together with a new row here.

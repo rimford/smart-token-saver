@@ -151,7 +151,7 @@ declare module 'claude-code' {
       /** Whole minutes the prompt cache stays warm: null before the first response, 0 once cold. */
       cacheLeft: number | null
       /** What the cache countdown knows, kept here because a reload starts the module's own variables over. */
-      cacheMemo: { expires: number; ttl: '5m' | '1h'; last?: number } | null
+      cacheMemo: { expires: number; ttl: '5m' | '1h'; last?: number; model?: string } | null
       /** A compaction started from the footer's Compact button is running. */
       isCompacting: boolean
       /** The compact bar is open, asking for an optional note. */

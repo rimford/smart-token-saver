@@ -110,7 +110,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
     <h1>Spend fewer tokens <em class="hl">without</em> thinking about it</h1>
     <p class="sub">Smart Token Saver sits above the Claude Code prompt. It shows when a chat gets expensive, compacts or hands off in one click, and can pick how hard Claude thinks for each message.</p>
     <dl class="meta">
-      <dt>Version</dt><dd>Smart Token Saver 1.1.0, based on effortless 1.72.0 by HeyCubit</dd>
+      <dt>Version</dt><dd>Smart Token Saver 1.1.1, based on effortless 1.72.0 by HeyCubit</dd>
       <dt>Author</dt><dd><a href="https://github.com/rimford">rimford</a> on GitHub</dd>
       <dt>Source</dt><dd><a href="https://github.com/rimford/smart-token-saver">rimford/smart-token-saver</a></dd>
       <dt>Updated</dt><dd>22 November 2026</dd>
@@ -126,7 +126,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
 
 <main class="wrap">
   <h2 id="why">Why it exists</h2>
-  <p>Every message you send in Claude Code sends the whole chat again. While the prompt cache is warm, that costs little: Opus 5.5 reads the history at 5 % of the normal price. After a pause the cache goes cold (one hour on a subscription, five minutes on API credits), and the next message pays full price for everything.</p>
+  <p>Every message you send in Claude Code sends the whole chat again. While the prompt cache is warm, that costs little: Opus 5.6 reads the history at 5 % of the normal price. After a pause the cache goes cold (one hour on a subscription, five minutes on API credits), and the next message pays full price for everything.</p>
   <p>So long chats and pauses are where the money goes. Smart Token Saver helps in three ways:</p>
   <ul>
     <li>It picks the effort per message, so a quick question doesn't run as deep as a refactor.</li>
@@ -143,14 +143,14 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>In the new chat a short setup opens above the prompt. After a welcome page it asks three questions, each with a line that explains every option: who picks the effort (<em>Default</em>, the one you set in the app, is recommended; the other is <em>Smart</em>), which compaction window to use (400k is recommended) and whether the panels follow the app or are always dark or light. Nothing is saved before <em>Finish</em>; a green <em>Setup complete</em> then sums up what was set. If effortless (the public plugin Smart Token Saver is based on) or a second copy of Smart Token Saver is installed, the setup offers to remove it. Run the setup again any time with <code>/smarttokensaver setup</code>.</p>
 
   <h2 id="bar">The bar</h2>
-  <div class="bar" aria-label="Example of the bar"><span class="lvl">Medium · Opus 5.5</span><span>◔ 123k / 400k (31%)</span><span class="dim">cache 47:12</span><span class="btn">Reduce context</span></div>
+  <div class="bar" aria-label="Example of the bar"><span class="lvl">Medium · Opus 5.6</span><span>◔ 123k / 400k (31%)</span><span class="dim">cache 47:12</span><span class="btn">Reduce context</span></div>
   <p class="cap">With Smart on: it picked Medium for this message. The chat holds 123k tokens, 31 % of its 400k window. The cache stays warm for 47 more minutes.</p>
   <div class="table"><table class="defs"><tbody>
-    <tr><td>Medium · Opus 5.5</td><td>With Smart on: the effort it picked for this message, and the model. Hover it to see why.</td></tr>
+    <tr><td>Medium · Opus 5.6</td><td>With Smart on: the effort it picked for this message, and the model. Hover it to see why.</td></tr>
     <tr><td>◔ 123k / 400k (31%)</td><td>How full the chat is, in tokens and percent of the window it compacts at, as Claude Code reports them (the same figures as <code>/context</code>). It says <em>default</em> when Claude Code's own window is in force. Claude Code compacts about 33k below the window, at 367k for 400k.</td></tr>
     <tr><td>cache 47:12</td><td>Time until the cache goes cold. It turns yellow, then red, as time runs out.</td></tr>
     <tr><td>→|← Reduce context / Handoff</td><td>Usually <em>Reduce context</em>, with an icon of two arrows meeting at a line: it opens the compact bar, "Compact session or <em>Handoff instead</em>" on the left, a note for the summary and <em>Compact</em> on the right. It changes to Handoff when Haiku 5.5 thinks a fresh chat would work better, for example because the task is done and you start something new; Compact then sits beside it.</td></tr>
-    <tr><td>Smart / Default</td><td>The switch: <em>Smart</em> picks the effort for each message, <em>Default</em> keeps the effort the chat has in the app. With Default, the word on the left says what the chat runs on, as the app's footer does, for example <em>Opus 5.5 · Medium</em>.</td></tr>
+    <tr><td>Smart / Default</td><td>The switch: <em>Smart</em> picks the effort for each message, <em>Default</em> keeps the effort the chat has in the app. With Default, the word on the left says what the chat runs on, as the app's footer does, for example <em>Opus 5.6 · Medium</em>.</td></tr>
     <tr><td>⚙</td><td>Opens Settings (pressed again, closes them). Before the setup is done, the same place offers the setup.</td></tr>
     <tr><td>Orange mark</td><td>The plugin's logo. It pulses softly while Smart decides the effort for your message.</td></tr>
   </tbody></table></div>
@@ -169,7 +169,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>Smart is <strong>off by default</strong>: every message runs at the effort you set in the app, and Medium there suits most work. Over four weeks of real use, Smart up to High cost about 25 % more than staying on Medium, because it picked High too often (<a href="https://github.com/rimford/smart-token-saver/blob/main/docs/measurements.md">the measurement</a>).</p>
   <p>With Smart on, Haiku 5.5 reads each message before it goes out and picks Low or Medium. "What does this function do?" gets Low. "Find why the totals are off across these three jobs" gets Medium. It takes about a second and uses your own Claude login.</p>
   <p>You can raise the limit to High or above in Settings. That is where the extra cost came from.</p>
-  <p>Smart runs on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2. On these models the effort can change from one message to the next without losing the prompt cache: measured on each of the four, 99 to 100 % of the chat was still read from the cache after a change. On older models (Fable 5.1, Opus 5 and earlier) a change makes the next message reread most of the chat at full price, so Smart pauses there and the bar says <em>Smart paused</em>.</p>
+  <p>Smart runs on Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5 and Fable 5.2. On these models the effort can change from one message to the next without losing the prompt cache: measured on each of the six, 99 to 100 % of the chat was still read from the cache after a change. On older models (Fable 5.1, Opus 5 and earlier) a change makes the next message reread most of the chat at full price, so Smart pauses there and the bar says <em>Smart paused</em>.</p>
   <p>A level you name in your message ("use max effort for this") is taken as said.</p>
   <p>On Default, every message runs at the effort you set in the app. If you change the effort yourself, the switch goes to Default at your next message and tells you. Your choice always wins.</p>
   <blockquote><p><strong>Not proven yet:</strong> whether Smart effort saves money is still open. The first measurements are too few. See <a href="#status">What's proven</a>.</p></blockquote>
@@ -201,7 +201,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
     <div class="card"><span class="tag">Next task</span><b>Handoff</b><span>Claude writes a short note, clears the chat and starts fresh with the note as the first message.</span></div>
   </div>
   <h3>What each costs</h3>
-  <p>Example: a cold chat with 210k tokens on Opus 5.5, at list prices. On a subscription the same ratios apply to your usage limit.</p>
+  <p>Example: a cold chat with 210k tokens on Opus 5.6, at list prices. On a subscription the same ratios apply to your usage limit.</p>
   <div class="table"><table>
     <thead><tr><th>Option</th><th>Once</th><th>Per message after</th><th>Chat size after</th></tr></thead>
     <tbody>
@@ -211,7 +211,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
       <tr class="pick"><td>Handoff, Quick (Haiku 5.5 writes it)</td><td>$0.11</td><td>$0.002</td><td>about 10k</td></tr>
     </tbody>
   </table></div>
-  <p class="cap">Prices: Opus 5.5 $4 per million input tokens, $0.20 when cached, $20 output. Haiku 5.5 $0.50 input and $2.50 output above 100k tokens.</p>
+  <p class="cap">Prices: Opus 5.6 and 5.5 $4 per million input tokens, $0.20 when cached, $20 output. Haiku 5.5 $0.50 input and $2.50 output above 100k tokens.</p>
   <p>Over ten more messages, carrying on costs about $1.20 to $1.90 more than compacting or handing off. Between Compact and Handoff the difference is a cent or less per message.</p>
   <h3>Which to pick</h3>
   <ul>
@@ -242,7 +242,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>The plugin never overwrites a draft in your prompt box. If a note can go neither into the new chat nor to the clipboard, it is kept, and <code>/smarttokensaver handoff note</code> shows it.</p>
 
   <h2 id="window">The compaction window</h2>
-  <p>Every message rereads the whole chat: a chat at 800k pays for 800k tokens on every message, even for a short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving. The default is 400k; such a chat compacts at about 367k. Claude Code now sets 400k itself on Opus 5.5 and Sonnet 5.5; on Haiku 5.5 and Fable 5.2 it still lets a chat grow to 1M.</p>
+  <p>Every message rereads the whole chat: a chat at 800k pays for 800k tokens on every message, even for a short follow-up. A limit on the chat's size (the compaction window) is the plugin's biggest saving. The default is 400k; such a chat compacts at about 367k. Claude Code now uses 400k by default too on its current 1M models, except in a few cases, such as a scheduled desktop task (1M).</p>
 
   <h3 id="window-savings">What a limit saves</h3>
   <p>Seven weeks of one heavy user's real chats, replayed message by message under different limits, at list price:</p>
@@ -261,7 +261,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
 
   <h3>Changing it</h3>
   <ul>
-    <li>Settings → <em>Context size</em> → <em>New chats</em>, or <code>/smarttokensaver window 350k</code> for any value from 100k to 1M. <em>Claude Code default</em> leaves the limit to Claude Code (400k on Opus 5.5 and Sonnet 5.5, 1M on Haiku 5.5 and Fable 5.2).</li>
+    <li>Settings → <em>Context size</em> → <em>New chats</em>, or <code>/smarttokensaver window 350k</code> for any value from 100k to 1M. <em>Claude Code default</em> leaves the limit to Claude Code (400k on its current models, 1M in some cases).</li>
     <li>If your organization sets a limit, it wins, and the card says so.</li>
   </ul>
   <h3>Context size for one chat</h3>
@@ -298,7 +298,7 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <h3 id="settings-model">Model</h3>
   <p>The overview line says whether the chat keeps its model.</p>
   <div class="table"><table class="defs"><tbody>
-    <tr><td>Simple prompts</td><td><em>Always the chat's</em> (default): every message keeps your model, only the effort changes. <em>Cheaper when it can</em> lets Haiku 5.5 or Sonnet 5.5 answer simple messages. It is marked experimental because it rarely saves anything yet: the prompt cache belongs to one model, so the other model reads the whole chat again at full price, which often costs more than the cheaper model saves. It only pays on short chats or after a long pause, when the cache is cold anyway, and the answer can differ in style from your model's. It is kept to measure it, not as a recommendation.</td></tr>
+    <tr><td>Simple prompts</td><td><em>Always the chat's</em> (default): every message keeps your model, only the effort changes. <em>Cheaper when it can</em> lets Haiku 5.5 or Sonnet answer simple messages. It is marked experimental because it rarely saves anything yet: the prompt cache belongs to one model, so the other model reads the whole chat again at full price, which often costs more than the cheaper model saves. It only pays on short chats or after a long pause, when the cache is cold anyway, and the answer can differ in style from your model's. It is kept to measure it, not as a recommendation.</td></tr>
     <tr><td>Summaries</td><td>Who writes the summary when a chat compacts. <em>Auto</em>: Haiku 5.5 on a cold cache, the chat's model on a warm one, whichever is cheaper. <em>Chat's model</em>: always the chat's model. Where your organisation keeps plugins out of compaction, a note says the chat's model writes every summary.</td></tr>
   </tbody></table></div>
 
@@ -388,4 +388,4 @@ footer svg { height: 30px; width: auto; color: var(--heading) }
   <p>Smart Token Saver is based on effortless, written by <a href="https://github.com/HeyCubit/effortless">HeyCubit</a> under the MIT licence. Smart Token Saver 1.1.0 builds on effortless 1.72.0. It changes the defaults, adds the compaction window and the explanations, changes how updates work, and removes the outside judge service. The licence and both copyright notices ship with the plugin.</p>
 </main>
 
-<footer><div class="wrap"><span>Smart Token Saver 1.1.0 · 15 December 2026</span>{{FOOTER_LOGO}}</div></footer>
+<footer><div class="wrap"><span>Smart Token Saver 1.1.1 · 23 December 2026</span>{{FOOTER_LOGO}}</div></footer>

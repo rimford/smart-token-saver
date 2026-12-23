@@ -34,6 +34,8 @@ Your Claude admins can allow these for this plugin.
 
 - Smart pauses on Fable 5.1, Opus 5 and earlier (an effort change would cost the cache there).
 - A Haiku before 5.5 takes no effort; nothing is picked.
+- With Smart on, switch the chat to another model and pick an effort in the app before your next message, and the plugin
+  cannot tell that pick from the model's own level: Smart stays on. Use the Smart / Default switch then.
 - *Cheaper when it can* (Settings → Model) rarely saves anything in a chat that is in use; it is experimental.
 
 ## Where things show
