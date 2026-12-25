@@ -636,7 +636,7 @@ describe('footer text', () => {
       return { value: { isAnswered: true as const, text: '{"model":"opus","effort":"high","why":"stor uppgift"}', usage: USAGE } } as never
     })
     await $.prompt.submit({ text: 'go through my whole google drive and clean it up', wait: false, origin: { kind: 'composer' } })
-    expect(system).toContain('SCOPE')
+    expect(system).toContain('Judge the scope')
     expect(system).toContain('whole drive')
     expect(system).toContain('never low')
   })
@@ -3903,6 +3903,12 @@ describe('dashboard', () => {
     expect(parseHandoffAnswer('{"handoff":null}')).toBeNull()
     expect(parseHandoffAnswer('{"handoff":"  "}')).toBeNull()
     expect(parseHandoffAnswer('maybe')).toBeNull()
+  })
+
+  test('a reply that ends in a stray "," still counts', () => {
+    expect(parseVerdict('{"model":"opus","effort":"high","sure":0.8,"why":"Large rewrite, approved","}')).toEqual({ model: 'opus', effort: 'high', sure: 0.8, why: 'Large rewrite, approved' })
+    expect(parseHandoffAnswer('{"handoff":"Task done","}')).toBe('Task done')
+    expect(parseVerdict('{"model":"opus","effort":')).toBeUndefined()
   })
 
   test('parseVerdict keeps only a real handoff reason', () => {

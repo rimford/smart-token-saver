@@ -488,7 +488,7 @@ Effort: low for quick answers, medium for normal work, high for hard problems, x
 
 Effort is relative to the model in use ("Current" names it): a stronger model needs less effort for the same job. Opus at medium does about what Sonnet does at high, and Fable is stronger again. So for one and the same task pick one step lower on Opus than on Sonnet, and lower still on Fable; on Sonnet, go one step higher for hard work than you would on Opus.
 
-Judge the SCOPE and the amount of work, not whether it is code. A short message can ask for a lot: "go through my whole drive and clean it up", "review the entire repo", "migrate everything" are big, multi-step, tool-heavy jobs where mistakes are costly: never low, usually high. Low is only for answers that need no tools and no planning.
+Judge the scope and the amount of work, not whether it is code. A short message can ask for a lot: "go through my whole drive and clean it up", "review the entire repo", "migrate everything" are big, multi-step, tool-heavy jobs where mistakes are costly: never low, usually high. Low is only for answers that need no tools and no planning.
 
 If the message answers a question in the assistant's last reply (picks an option, says which one, confirms a plan), judge only the work that answer starts, as the reply describes it, not the length of the answer and not the work done before the question: "B" can mean "build the complicated section B" (high), while "yes" or "no" to one small action ("should I archive this?", "delete the old ones too?") is low, and picking a value for one setting (a log level, a colour, a font) is low. But picking which way to build something ("option 1", "the same shapes", "B") starts that build: judge the build. Approving a whole plan or several steps takes the effort of that plan. A plain "yes", "ok" or "do it" after "Is that OK? Then I'll build X" or "Should I build X?" approves building X: judge X, not the word.
 
@@ -500,18 +500,27 @@ If the message is a short follow-up to ongoing work ("yes", "go", "ok", "continu
 
 Reply with JSON only: {"model":"haiku|sonnet|opus|fable","effort":"low|medium|high|xhigh|max","sure":0.0-1.0 how sure you are of the effort,"why":"at most 6 words, in the user's language"}`
 
+/** The JSON object in a model's reply, or nothing. Haiku 5.5 now and then ends it with a stray `","}` instead of `"}`
+ *  (seen 2026-12-25): the answer in it is good, so that ending is mended before it counts as unreadable. */
+function replyJson(text: string): Record<string, unknown> | undefined {
+  const found = text.match(/\{[\s\S]*\}/)?.[0]
+  if (!found) return undefined
+  for (const json of [found, found.replace(/",\s*"\s*\}$/, '"}')]) {
+    try {
+      const raw: unknown = JSON.parse(json)
+      return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : undefined
+    } catch {
+      // Unreadable as it stands: the mended text is tried next.
+    }
+  }
+  return undefined
+}
+
 /** Reads `{ model, effort, why }` out of a reply, or nothing when it doesn't hold one. */
 export function parseVerdict(text: string): { model: ModelKey; effort: Effort; why: string; sure?: number; handoff?: string } | undefined {
-  const match = text.match(/\{[\s\S]*\}/)
-  if (!match) return undefined
-  let raw: unknown
-  try {
-    raw = JSON.parse(match[0])
-  } catch {
-    return undefined
-  }
-  if (typeof raw !== 'object' || raw === null) return undefined
-  const { model, effort, why, sure, handoff } = raw as Record<string, unknown>
+  const raw = replyJson(text)
+  if (!raw) return undefined
+  const { model, effort, why, sure, handoff } = raw
   const key = typeof model === 'string' ? model.toLowerCase() : ''
   const found = MODELS.find(m => key === m.key || key === m.id || key.includes(m.key))
   if (!found || !EFFORTS.includes(effort as Effort)) return undefined
@@ -1162,14 +1171,8 @@ export function handoffEvidence(messages: readonly { role: string; text: string 
 
 /** Reads Haiku's answer: a reason, or null for no (anything unreadable is no). */
 export function parseHandoffAnswer(text: string): string | null {
-  const match = text.match(/\{[\s\S]*\}/)
-  if (!match) return null
-  try {
-    const { handoff } = JSON.parse(match[0]) as { handoff?: unknown }
-    return typeof handoff === 'string' && handoff.trim() ? handoff.trim().slice(0, 70) : null
-  } catch {
-    return null
-  }
+  const handoff = replyJson(text)?.handoff
+  return typeof handoff === 'string' && handoff.trim() ? handoff.trim().slice(0, 70) : null
 }
 
 let promptsSinceHandoffCheck = 0

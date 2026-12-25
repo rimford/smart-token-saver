@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 (unreleased)
+
+- **Smart no longer drops readable answers from Haiku.** Haiku 5.5 now and then ends its reply with a stray `","}`, and the
+  plugin threw the whole answer away, so that message kept its old effort. In 900 test calls 61 replies (7 %) ended that
+  way; all of them count now. The same goes for the handoff advice.
+
 ## 1.1.1 (2026-12-23)
 
 For Opus 5.6 and Sonnet 5.6. Prices are those of the 5.5 models.
