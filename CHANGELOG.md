@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.2 (unreleased)
+## 1.1.2 (2026-12-25)
 
 - **Smart no longer drops readable answers from Haiku.** Haiku 5.5 now and then ends its reply with a stray `","}`, and the
   plugin threw the whole answer away, so that message kept its old effort. In 900 test calls 61 replies (7 %) ended that

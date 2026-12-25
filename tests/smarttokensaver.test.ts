@@ -5612,7 +5612,7 @@ describe('Lab, About and the guide', () => {
 
   test('the names and versions live in one place', () => {
     expect(PRODUCT_NAME).toBe('Smart Token Saver')
-    expect(OWN_VERSION).toBe('1.1.1')
+    expect(OWN_VERSION).toBe('1.1.2')
     expect(UPSTREAM_BASE).toMatch(VERSION_RE)
     expect(GUIDE_URL).toBe('https://rimford.github.io/smart-token-saver/guide/')
   })

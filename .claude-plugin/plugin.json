@@ -1,6 +1,6 @@
 {
   "name": "smarttokensaver",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Smart Token Saver: shows when a chat gets expensive, compacts or hands off in one click, and can pick how hard Claude thinks per message. Smart Token Saver is based on effortless by HeyCubit (MIT).",
   "author": { "name": "rimford", "url": "https://github.com/rimford" },
   "homepage": "https://github.com/rimford/smart-token-saver",
